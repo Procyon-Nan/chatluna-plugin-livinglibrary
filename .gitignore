@@ -1,0 +1,10 @@
+node_modules/
+lib/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+/tmp/
+/data/
+.webui-reload

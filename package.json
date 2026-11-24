@@ -1,0 +1,59 @@
+{
+    "name": "chatluna-plugin-livinglibrary",
+    "version": "0.0.1",
+    "description": "LivingSystem 的 ChatLuna v2 知识库插件。",
+    "type": "module",
+    "license": "AGPL-3.0-only",
+    "keywords": [
+        "chatluna-plugin"
+    ],
+    "engines": {
+        "node": ">=24.0.0"
+    },
+    "main": "./lib/index.js",
+    "types": "./lib/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./lib/index.d.ts",
+            "default": "./lib/index.js"
+        },
+        "./package.json": "./package.json",
+        "./client": "./client/index.ts"
+    },
+    "files": [
+        "lib",
+        "dist",
+        "client",
+        "README.md"
+    ],
+    "scripts": {
+        "dev": "node scripts/build-client.mjs --watch",
+        "build": "tsc -p tsconfig.json --listEmittedFiles && tsc -p tsconfig.client.json --noEmit && node scripts/build-client.mjs",
+        "clean": "node scripts/clean.mjs",
+        "pub": "npm run clean && npm run build && npm publish",
+        "test": "npm run build && node --test \"tests/**/*.test.mjs\"",
+        "dev:server": "tsc -p tsconfig.json --watch"
+    },
+    "peerDependencies": {
+        "chatluna": "^2.0.0-alpha.0",
+        "cordis": "^4.0.0-rc.12"
+    },
+    "devDependencies": {
+        "@chatluna/ui-client": "2.0.0-alpha.0",
+        "@chatluna/ui-server": "2.0.0-alpha.0",
+        "@types/node": "24.13.3",
+        "chatluna": "2.0.0-alpha.0",
+        "cordis": "^4.0.0-rc.12",
+        "typescript": "7.0.2",
+        "vite": "^8.2.1"
+    },
+    "cordis": {
+        "description": {
+            "zh": "LivingSystem 的 ChatLuna v2 知识库插件。"
+        }
+    },
+    "publishConfig": {
+        "registry": "https://registry.npmjs.org/",
+        "access": "public"
+    }
+}
