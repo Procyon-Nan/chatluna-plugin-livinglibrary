@@ -10,7 +10,7 @@ LivingLibrary 是 ChatLuna v2 的知识库插件，npm 包名为 `chatluna-plugi
 
 ## 参考项目
 
-- [LivingLibrary v1](https://github.com/Procyon-Nan/koishi-plugin-chatluna-livinglibrary)：查阅旧版知识库设计与调研记录。
+- [LivingLibrary v1 设计草稿](doc/v1/design.md)、[文档转换方案](doc/v1/document-conversion.md)与[知识载体调研](doc/v1/knowledge-representation-research.md)：保留自旧 Koishi 仓库的 `12dc5b3`。文中的框架接口和本地路径指向 v1 开发环境。
 - [ChatLuna v2 开发文档](https://github.com/ChatLunaLab/doc)、[框架源码](https://github.com/ChatLunaLab/v2-mirror) 与 [插件开发模板](https://github.com/ChatLunaLab/boilerplate)：核对 v2 插件接口和开发环境。
 
 ## 代码与设计
@@ -34,6 +34,7 @@ LivingLibrary 是 ChatLuna v2 的知识库插件，npm 包名为 `chatluna-plugi
 ```text
 livinglibrary/
 ├── client/index.ts      # WebUI 客户端入口
+├── doc/v1/              # v1 知识库设计与调研原文
 ├── src/index.ts         # Cordis 插件入口
 ├── src/webui.ts         # 挂载前端资源与开发重载
 ├── scripts/             # 前端构建、监听与产物清理
