@@ -1,9 +1,29 @@
 import * as React from 'react'
-import { ArrowLeft, Folder, FileText, Pencil, Trash2, Upload } from 'lucide-react'
-import { Button } from '@chatluna/ui-kit'
+import { Ellipsis, FileText, Folder, FolderPlus, Pencil, Trash2 } from 'lucide-react'
+import {
+    Breadcrumb,
+    BreadcrumbItem,
+    BreadcrumbLink,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+    Button,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+    EmptyState,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@chatluna/ui-kit'
 import type { LibraryEntry, Topic } from '../../src/shared/contracts.js'
 
-export const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
+import type { ManagementRequest } from './management-dialogs.js'
+import { UploadDialog } from './upload-dialog.js'
 
 export function findEntry(entries: LibraryEntry[], path: string): LibraryEntry | undefined {
     for (const entry of entries) {
@@ -16,104 +36,147 @@ export function findEntry(entries: LibraryEntry[], path: string): LibraryEntry |
 interface Props {
     topic: Topic
     path: string
+    entry: LibraryEntry | undefined
     busy: boolean
     onNavigate(path: string): void
-    onMove(entry: LibraryEntry): void
-    onRemove(entry: LibraryEntry): void
+    manage(request: ManagementRequest): void
+    run(action: () => Promise<void>): Promise<void>
     children: React.ReactNode
 }
 
-export function FileBrowser({ topic, path, busy, onNavigate, onMove, onRemove, children }: Props) {
-    const entry = path ? findEntry(topic.entries, path) : undefined
-    const entries = path ? (entry?.children ?? []) : topic.entries
-    function content() {
-        if (entry?.kind === 'file') return children
-        if (path && !entry) return <p className="ll-error">该位置已移动或删除，请返回主题根目录。</p>
+export function FileBrowser({ topic, path, entry, busy, onNavigate, manage, run, children }: Props) {
+    const parts = path ? ['全部文件', ...path.split('/')] : ['全部文件']
+    const entries = entry?.children ?? topic.entries
+    function listing() {
+        if (!entries.length)
+            return <EmptyState title="目录中还没有文档" hint="拖入 Markdown 文件，或使用上传按钮导入文件和目录。" />
         return (
-            <div className="ll-files">
-                {entries.map((item) => (
-                    <div className="ll-file-row" key={item.path}>
-                        <button
-                            type="button"
-                            className="ll-file-open"
-                            disabled={busy}
-                            onClick={() => onNavigate(item.path)}
-                        >
-                            {item.kind === 'directory' ? <Folder size={20} /> : <FileText size={20} />}
-                            <span>
-                                {item.name}
-                                <small>
-                                    {item.kind === 'directory'
-                                        ? `${item.children?.length ?? 0} 项内容`
-                                        : `${item.headings?.length ?? 0} 个标题`}
-                                </small>
-                            </span>
-                        </button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`移动或重命名 ${item.name}`}
-                            disabled={busy}
-                            onClick={() => onMove(item)}
-                        >
-                            <Pencil />
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`删除 ${item.name}`}
-                            disabled={busy}
-                            onClick={() => onRemove(item)}
-                        >
-                            <Trash2 />
-                        </Button>
-                    </div>
-                ))}
-                {entries.length === 0 && (
-                    <div className="ll-empty">
-                        <Upload size={30} />
-                        <h3>把文档放到这里</h3>
-                        <p>拖入 Markdown 文件，或点击“上传文档”。</p>
-                        <p className="ll-muted">单份最大 2 MiB，每批总计 10 MiB。</p>
-                    </div>
-                )}
-            </div>
+            <Table className="ll-file-table">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>名称</TableHead>
+                        <TableHead>内容</TableHead>
+                        <TableHead>
+                            <span className="sr-only">操作</span>
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {entries.map((item) => (
+                        <TableRow key={item.path}>
+                            <TableCell>
+                                <Button
+                                    className="ll-file-open"
+                                    variant="ghost"
+                                    disabled={busy}
+                                    onClick={() => onNavigate(item.path)}
+                                >
+                                    {item.kind === 'directory' ? <Folder /> : <FileText />}
+                                    <span title={item.name}>{item.name}</span>
+                                </Button>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                                {item.kind === 'directory'
+                                    ? `${item.children?.length ?? 0} 项`
+                                    : `${item.headings?.length ?? 0} 个标题`}
+                            </TableCell>
+                            <TableCell>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger
+                                        render={
+                                            <Button
+                                                variant="ghost"
+                                                size="icon-sm"
+                                                disabled={busy}
+                                                aria-label={`${item.name} 的操作`}
+                                            />
+                                        }
+                                    >
+                                        <Ellipsis />
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => manage({ kind: 'move', topic, entry: item })}>
+                                            <Pencil />
+                                            移动或重命名
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            variant="destructive"
+                                            onClick={() => manage({ kind: 'delete-entry', topic, entry: item })}
+                                        >
+                                            <Trash2 />
+                                            删除
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
         )
     }
-    return (
-        <>
-            <nav className="ll-breadcrumb" aria-label="当前位置">
-                {path && (
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="上一级"
-                        disabled={busy}
-                        onClick={() => onNavigate(parentOf(path))}
-                    >
-                        <ArrowLeft />
+    const breadcrumb = (
+        <Breadcrumb aria-label="当前位置">
+            <BreadcrumbList>
+                {parts.map((part, i) => (
+                    <React.Fragment key={i}>
+                        {i > 0 && <BreadcrumbSeparator />}
+                        <BreadcrumbItem>
+                            {i === parts.length - 1 ? (
+                                <BreadcrumbPage>{part}</BreadcrumbPage>
+                            ) : (
+                                <BreadcrumbLink
+                                    render={<button type="button" disabled={busy} />}
+                                    onClick={() => onNavigate(parts.slice(1, i + 1).join('/'))}
+                                >
+                                    {part}
+                                </BreadcrumbLink>
+                            )}
+                        </BreadcrumbItem>
+                    </React.Fragment>
+                ))}
+            </BreadcrumbList>
+        </Breadcrumb>
+    )
+    if (path && !entry)
+        return (
+            <EmptyState
+                title="这个位置已移动或删除"
+                actions={
+                    <Button variant="outline" onClick={() => onNavigate('')}>
+                        返回全部文件
                     </Button>
-                )}
-                <button type="button" onClick={() => onNavigate('')} disabled={busy}>
-                    {topic.name ?? topic.id}
-                </button>
-                {path
-                    .split('/')
-                    .filter(Boolean)
-                    .map((part, i, all) => (
-                        <React.Fragment key={i}>
-                            <span>/</span>
-                            <button
-                                type="button"
+                }
+            />
+        )
+    if (entry?.kind === 'file')
+        return (
+            <>
+                <div className="ll-location">{breadcrumb}</div>
+                {children}
+            </>
+        )
+    return (
+        <UploadDialog topic={topic} folder={path} busy={busy} run={run}>
+            {(buttons) => (
+                <>
+                    <div className="ll-location">
+                        {breadcrumb}
+                        <div className="ll-actions">
+                            <Button
+                                variant="outline"
                                 disabled={busy}
-                                onClick={() => onNavigate(all.slice(0, i + 1).join('/'))}
+                                onClick={() => manage({ kind: 'create-folder', topic, folder: path })}
                             >
-                                {part}
-                            </button>
-                        </React.Fragment>
-                    ))}
-            </nav>
-            {content()}
-        </>
+                                <FolderPlus />
+                                新建目录
+                            </Button>
+                            {buttons}
+                        </div>
+                    </div>
+                    {listing()}
+                </>
+            )}
+        </UploadDialog>
     )
 }

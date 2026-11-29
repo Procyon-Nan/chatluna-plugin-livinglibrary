@@ -56,7 +56,8 @@ livinglibrary/
 │   ├── page.tsx                    # 页面组合、主题和路径导航
 │   ├── editor-drafts.ts            # 按主题和路径保存当前标签页草稿
 │   ├── components/
-│   │   ├── topic-sidebar.tsx       # 主题列表
+│   │   ├── topic-picker.tsx        # 知识主题选择与搜索
+│   │   ├── topic-workspace.tsx     # 当前主题的文档与索引视图、主题操作菜单
 │   │   ├── file-browser.tsx        # 目录、面包屑与操作入口
 │   │   ├── document-editor.tsx     # 正文编辑与章节导航
 │   │   ├── topic-index.tsx         # 主题索引展示

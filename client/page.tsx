@@ -1,27 +1,23 @@
 import * as React from 'react'
-import { BookOpen, FolderPlus, Plus, Pencil, Trash2, RefreshCw, ListTree } from 'lucide-react'
-import { Button, PageHeader } from '@chatluna/ui-kit'
-import { apiErrorMessage, callAction, toast, useLive } from '@chatluna/ui-client/client'
+import { Plus } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle, Button, EmptyState, PageHeader, Skeleton } from '@chatluna/ui-kit'
+import { apiErrorMessage, toast, useLive } from '@chatluna/ui-client/client'
 import type {} from '../src/shared/webui.js'
-import { TopicSidebar } from './components/topic-sidebar.js'
-import { FileBrowser, findEntry, parentOf } from './components/file-browser.js'
-import { DocumentEditor } from './components/document-editor.js'
-import { TopicIndex } from './components/topic-index.js'
-import { UploadDialog } from './components/upload-dialog.js'
+import { TopicWorkspace } from './components/topic-workspace.js'
+import { findEntry } from './components/file-browser.js'
 import { ManagementDialogs, type ManagementRequest } from './components/management-dialogs.js'
 import { useDocumentEditor } from './hooks/use-document-editor.js'
 
 export function LibraryPage() {
     const live = useLive('livinglibrary.topics')
     const topics = live.data ?? []
-    const [selected, setSelected] = React.useState('')
-    const [path, setPath] = React.useState('')
-    const [index, setIndex] = React.useState(false)
+    const [location, setLocation] = React.useState({ topicId: '', path: '', index: false })
     const [busy, setBusy] = React.useState(false)
     const [request, setRequest] = React.useState<ManagementRequest | null>(null)
-    const topic = topics.find((item) => item.id === selected) ?? topics[0]
+    const topic = topics.find((item) => item.id === location.topicId) ?? topics[0]
+    const path = topic?.id === location.topicId ? location.path : ''
+    const index = topic?.id === location.topicId && location.index
     const entry = topic && path ? findEntry(topic.entries, path) : undefined
-    const folder = entry?.kind === 'file' ? parentOf(path) : path
     const editor = useDocumentEditor(topic?.id, entry?.kind === 'file' && !index ? path : undefined, entry?.revision)
 
     async function run(action: () => Promise<void>) {
@@ -36,9 +32,7 @@ export function LibraryPage() {
     }
 
     function go(nextTopic: string, nextPath = '', showIndex = false) {
-        setSelected(nextTopic)
-        setPath(nextPath)
-        setIndex(showIndex)
+        setLocation({ topicId: nextTopic, path: nextPath, index: showIndex })
     }
 
     function guard(action: () => void) {
@@ -60,137 +54,54 @@ export function LibraryPage() {
         guard(() => setRequest({ kind: 'create-topic' }))
     }
 
-    function renderTopic(uploadButtons: React.ReactNode) {
-        if (!topic)
-            return (
-                <div className="ll-empty">
-                    <BookOpen size={36} />
-                    <h2>让资料成为可查阅的知识</h2>
-                    <p>新建主题后，将 Markdown 文档放进来。</p>
-                    <Button onClick={createTopic}>新建知识主题</Button>
-                </div>
-            )
-        return (
-            <>
-                <div className="ll-topic-header">
-                    <div>
-                        <h2>{topic.name ?? topic.id}</h2>
-                        <p>{topic.documents} 份文档 · 自动索引至二级标题</p>
-                    </div>
-                    <div className="ll-actions">
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="重命名主题"
-                            disabled={busy}
-                            onClick={() => setRequest({ kind: 'rename-topic', topic })}
-                        >
-                            <Pencil />
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="删除主题"
-                            disabled={busy}
-                            onClick={() => setRequest({ kind: 'delete-topic', topic })}
-                        >
-                            <Trash2 />
-                        </Button>
-                    </div>
-                </div>
-                {topic.error && (
-                    <p className="ll-error" role="alert">
-                        索引更新失败：{topic.error}
-                    </p>
-                )}
-                <div className="ll-toolbar">
-                    <Button
-                        variant={index ? 'secondary' : 'outline'}
-                        onClick={() => navigate(topic.id, '', !index)}
-                        disabled={busy}
-                    >
-                        <ListTree />
-                        {index ? '返回文档' : '查看主题索引'}
-                    </Button>
-                    <Button
-                        variant="outline"
-                        onClick={() => setRequest({ kind: 'create-folder', topic, folder })}
-                        disabled={busy || index}
-                    >
-                        <FolderPlus />
-                        新建目录
-                    </Button>
-                    {uploadButtons}
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="重建索引"
-                        disabled={busy}
-                        onClick={() =>
-                            void run(async () => {
-                                await callAction('livinglibrary.reindex', { topic: topic.id })
-                                toast.success('索引已更新。')
-                            })
-                        }
-                    >
-                        <RefreshCw />
-                    </Button>
-                </div>
-                {index ? (
-                    <TopicIndex content={topic.index} />
-                ) : (
-                    <FileBrowser
-                        topic={topic}
-                        path={path}
-                        busy={busy}
-                        onNavigate={(path) => navigate(topic.id, path)}
-                        onMove={(entry) => setRequest({ kind: 'move', topic, entry })}
-                        onRemove={(entry) => setRequest({ kind: 'delete-entry', topic, entry })}
-                    >
-                        <DocumentEditor
-                            state={editor}
-                            busy={busy}
-                            onSave={() => run(editor.save)}
-                            onReload={() => {
-                                if (editor.dirty) setRequest({ kind: 'reload', proceed: editor.reload })
-                                else void run(editor.reload)
-                            }}
-                        />
-                    </FileBrowser>
-                )}
-            </>
-        )
-    }
-
+    const ready = live.status === 'ready'
+    let error = live.error
+    if (live.status === 'missing') error = '知识主题数据源尚未注册。'
+    if (live.status === 'offline') error = '连接已断开，恢复连接后将更新内容。'
+    const createButton = (
+        <Button variant={topic ? 'outline' : 'default'} onClick={createTopic} disabled={busy || !ready}>
+            <Plus />
+            新建主题
+        </Button>
+    )
     return (
         <div className="ll-page">
-            <PageHeader
-                title="知识库"
-                description="选择知识主题，上传 Markdown 文档。目录与章节索引自动维护。"
-                actions={
-                    <Button onClick={createTopic} disabled={busy}>
-                        <Plus />
-                        新建主题
-                    </Button>
-                }
-            />
-            {live.status === 'loading' && <p role="status">正在加载知识主题…</p>}
-            {(live.error || live.status === 'offline') && (
-                <p className="ll-error" role="alert">
-                    {live.error ?? '连接已断开，恢复连接后将更新内容。'}
-                </p>
-            )}
+            <PageHeader title="知识库" actions={topic && createButton} />
             <div className="ll-layout">
-                <TopicSidebar
-                    topics={topics}
-                    selected={topic?.id}
-                    busy={busy}
-                    ready={live.status === 'ready'}
-                    onSelect={navigate}
-                />
-                <UploadDialog key={topic?.id} topic={topic} folder={folder} busy={busy} disabled={index} run={run}>
-                    {renderTopic}
-                </UploadDialog>
+                {error && (
+                    <Alert variant="destructive">
+                        <AlertTitle>无法同步知识库</AlertTitle>
+                        <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                )}
+                {!topic && live.status === 'loading' && (
+                    <div role="status" aria-label="正在加载知识主题">
+                        <Skeleton className="h-24 w-full" />
+                    </div>
+                )}
+                {!topic && ready && !error && (
+                    <EmptyState
+                        title="尚未创建知识主题"
+                        hint="先创建一个主题，例如「Linux 系统」，再上传相关文档。目录与章节会自动编入索引。"
+                        actions={createButton}
+                    />
+                )}
+                {topic && (
+                    <TopicWorkspace
+                        key={topic.id}
+                        topic={topic}
+                        path={path}
+                        entry={entry}
+                        index={index}
+                        topics={topics}
+                        onSelectTopic={navigate}
+                        editor={editor}
+                        busy={busy || !ready}
+                        navigate={(path, index) => navigate(topic.id, path, index)}
+                        manage={setRequest}
+                        run={run}
+                    />
+                )}
             </div>
             {request && (
                 <ManagementDialogs

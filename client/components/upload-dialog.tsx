@@ -1,24 +1,39 @@
 import * as React from 'react'
-import { Upload, Folder } from 'lucide-react'
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@chatluna/ui-kit'
+import { Upload, Folder, ChevronDown, FileText } from 'lucide-react'
+import {
+    Button,
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+    Checkbox,
+    Label,
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+} from '@chatluna/ui-kit'
 import { callAction, toast } from '@chatluna/ui-client/client'
 import type {} from '../../src/shared/webui.js'
 import type { Topic } from '../../src/shared/contracts.js'
 import { MAX_FILE_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from '../../src/shared/limits.js'
 
 interface Props {
-    topic: Topic | undefined
+    topic: Topic
     folder: string
     busy: boolean
-    disabled: boolean
     run(action: () => Promise<void>): Promise<void>
     children(buttons: React.ReactNode): React.ReactNode
 }
 
 /** 上传入口与拖放区域共用一份待上传状态。 */
-export function UploadDialog({ topic, folder, busy, disabled, run, children }: Props) {
+export function UploadDialog({ topic, folder, busy, run, children }: Props) {
     const [uploads, setUploads] = React.useState<File[]>([])
     const [overwrite, setOverwrite] = React.useState(false)
+    const [dragging, setDragging] = React.useState(false)
+    const dragDepth = React.useRef(0)
     const fileInput = React.useRef<HTMLInputElement>(null)
     const folderInput = React.useRef<HTMLInputElement>(null)
     function chooseFiles(files: FileList | File[]) {
@@ -41,7 +56,6 @@ export function UploadDialog({ topic, folder, busy, disabled, run, children }: P
     }
 
     async function upload() {
-        if (!topic) return
         const files = await Promise.all(
             uploads.map(async (file) => ({
                 path: file.webkitRelativePath || file.name,
@@ -53,52 +67,61 @@ export function UploadDialog({ topic, folder, busy, disabled, run, children }: P
         toast.success(`已导入 ${files.length} 份文档，主题索引已更新。`)
     }
 
+    function selectFiles(event: React.ChangeEvent<HTMLInputElement>) {
+        if (event.target.files) chooseFiles(event.target.files)
+        event.target.value = ''
+    }
+
     const buttons = (
-        <>
-            <Button variant="outline" onClick={() => folderInput.current?.click()} disabled={busy || disabled}>
-                <Folder />
-                上传目录
-            </Button>
-            <Button onClick={() => fileInput.current?.click()} disabled={busy || disabled}>
+        <div className="ll-upload-buttons">
+            <Button disabled={busy} onClick={() => fileInput.current?.click()}>
                 <Upload />
                 上传文档
             </Button>
-        </>
+            <DropdownMenu>
+                <DropdownMenuTrigger render={<Button disabled={busy} size="icon" aria-label="更多上传方式" />}>
+                    <ChevronDown />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => folderInput.current?.click()}>
+                        <Folder />
+                        上传目录
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
     )
+
     return (
-        <main
-            className="ll-content"
-            onDragOver={(event) => {
-                if (topic && !disabled) event.preventDefault()
+        <div
+            className="ll-files"
+            onDragEnter={(event) => {
+                if (busy || !event.dataTransfer.types.includes('Files')) return
+                event.preventDefault()
+                dragDepth.current++
+                setDragging(true)
             }}
+            onDragLeave={() => {
+                dragDepth.current = Math.max(0, dragDepth.current - 1)
+                if (!dragDepth.current) setDragging(false)
+            }}
+            onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
                 event.preventDefault()
-                if (topic && !busy && !disabled) chooseFiles(event.dataTransfer.files)
+                dragDepth.current = 0
+                setDragging(false)
+                if (!busy) chooseFiles(event.dataTransfer.files)
             }}
         >
             {children(buttons)}
-            <input
-                ref={fileInput}
-                hidden
-                type="file"
-                accept=".md"
-                multiple
-                onChange={(event) => {
-                    if (event.target.files) chooseFiles(event.target.files)
-                    event.target.value = ''
-                }}
-            />
-            <input
-                ref={folderInput}
-                hidden
-                type="file"
-                multiple
-                {...{ webkitdirectory: '' }}
-                onChange={(event) => {
-                    if (event.target.files) chooseFiles(event.target.files)
-                    event.target.value = ''
-                }}
-            />
+            {dragging && (
+                <div className="ll-drop-hint">
+                    <Upload />
+                    松开以导入 Markdown 文档
+                </div>
+            )}
+            <input ref={fileInput} hidden type="file" accept=".md" multiple onChange={selectFiles} />
+            <input ref={folderInput} hidden type="file" multiple {...{ webkitdirectory: '' }} onChange={selectFiles} />
             <Dialog
                 open={uploads.length > 0}
                 onOpenChange={(open) => {
@@ -109,33 +132,32 @@ export function UploadDialog({ topic, folder, busy, disabled, run, children }: P
                     <DialogHeader>
                         <DialogTitle>导入 {uploads.length} 份文档</DialogTitle>
                         <DialogDescription>
-                            保存到 {topic?.name ?? topic?.id}/{folder}，保留文件名与已有目录层级。
+                            保存到 {topic.name ?? topic.id}/{folder}，保留文件名与已有目录层级。
                         </DialogDescription>
                     </DialogHeader>
                     <ul className="ll-upload-list">
                         {uploads.map((file, i) => (
-                            <li key={i}>{file.webkitRelativePath || file.name}</li>
+                            <li key={i}>
+                                <FileText size={15} />
+                                <span>{file.webkitRelativePath || file.name}</span>
+                                <small>{Math.ceil(file.size / 1024)} KB</small>
+                            </li>
                         ))}
                     </ul>
-                    <label className="ll-checkbox">
-                        <input
-                            type="checkbox"
-                            checked={overwrite}
-                            disabled={busy}
-                            onChange={(event) => setOverwrite(event.target.checked)}
-                        />
+                    <Label className="ll-actions">
+                        <Checkbox checked={overwrite} disabled={busy} onCheckedChange={setOverwrite} />
                         覆盖同名文档
-                    </label>
-                    <div className="ll-dialog-actions">
+                    </Label>
+                    <DialogFooter>
                         <Button variant="outline" disabled={busy} onClick={() => setUploads([])}>
                             取消
                         </Button>
                         <Button disabled={busy} onClick={() => void run(upload)}>
                             {busy ? '正在导入…' : '开始导入'}
                         </Button>
-                    </div>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </main>
+        </div>
     )
 }

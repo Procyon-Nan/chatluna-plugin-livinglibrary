@@ -11,6 +11,15 @@ interface LoadedDocument {
     baseRevision: string
 }
 
+function restoreDocument(topic: string, path: string, key: string, document: DocumentContent): LoadedDocument {
+    // 在响应到达时取草稿，保留请求期间继续输入的内容。
+    const saved = readDraft(topic, path)
+    if (saved && saved.content !== document.content)
+        return { key, document, draft: saved.content, baseRevision: saved.revision }
+    if (saved) clearDraft(topic, path)
+    return { key, document, draft: document.content, baseRevision: document.revision }
+}
+
 export function useDocumentEditor(topic: string | undefined, path: string | undefined, revision: string | undefined) {
     const key = JSON.stringify([topic, path])
     const [loaded, setLoaded] = React.useState<LoadedDocument | null>(null)
@@ -33,18 +42,7 @@ export function useDocumentEditor(topic: string | undefined, path: string | unde
         void callAction('livinglibrary.document', { topic, path })
             .then((document) => {
                 if (ticket !== request.current) return
-                // 在响应到达时取草稿，保留请求期间继续输入的内容。
-                let saved = readDraft(topic, path)
-                if (saved?.content === document.content) {
-                    clearDraft(topic, path)
-                    saved = undefined
-                }
-                setLoaded({
-                    key,
-                    document,
-                    draft: saved?.content ?? document.content,
-                    baseRevision: saved?.revision ?? document.revision,
-                })
+                setLoaded(restoreDocument(topic, path, key, document))
             })
             .catch((error) => {
                 if (ticket === request.current) setError(apiErrorMessage(error))
@@ -69,9 +67,10 @@ export function useDocumentEditor(topic: string | undefined, path: string | unde
 
     async function save() {
         if (!topic || !path || !current) return
+        const ticket = ++request.current
         await callAction('livinglibrary.save', { topic, path, content: current.draft, revision: current.baseRevision })
         toast.success('文档已保存，索引已更新。')
-        const ticket = ++request.current
+        if (ticket !== request.current) return
         const document = await callAction('livinglibrary.document', { topic, path })
         if (ticket !== request.current) return
         const saved = readDraft(topic, path)
@@ -79,11 +78,7 @@ export function useDocumentEditor(topic: string | undefined, path: string | unde
         if (saved && (saved.content !== current.draft || saved.revision !== current.baseRevision)) return
         clearDraft(topic, path)
         setError('')
-        setLoaded((previous) =>
-            previous?.key === key
-                ? { key, document, draft: document.content, baseRevision: document.revision }
-                : previous,
-        )
+        setLoaded({ key, document, draft: document.content, baseRevision: document.revision })
         setStorageError('')
     }
 
@@ -100,12 +95,9 @@ export function useDocumentEditor(topic: string | undefined, path: string | unde
         const requestedDraft = readDraft(topic, path)
         const document = await callAction('livinglibrary.document', { topic, path })
         if (ticket !== request.current || readDraft(topic, path) !== requestedDraft) return
-        clearDraft(topic, path)
-        setLoaded((previous) =>
-            previous?.key === key || previous === null
-                ? { key, document, draft: document.content, baseRevision: document.revision }
-                : previous,
-        )
+        // 首次加载失败时没有可供确认放弃的正文，重试仍应恢复该文件的草稿。
+        if (current) clearDraft(topic, path)
+        setLoaded(restoreDocument(topic, path, key, document))
         setError('')
         setStorageError('')
     }

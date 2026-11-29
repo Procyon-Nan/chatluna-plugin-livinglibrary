@@ -23,8 +23,6 @@ let heldRead
 let releaseRead = () => {}
 try {
     await library.start()
-    const topic = await library.createTopic('编辑回归')
-    await library.upload(topic, '', [{ path: '正文.md', content: '# 初始正文' }])
     ctx.provide('permissions', { levelOf: async () => 4 })
     ctx.provide('chatluna_webui', {
         state() {},
@@ -41,7 +39,7 @@ try {
     const sourcePath = (path) => JSON.stringify(path.replaceAll('\\', '/'))
     await fs.writeFile(
         join(root, 'index.html'),
-        '<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>',
+        '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><style>@media(max-width:640px){.test-host-nav{display:none!important}}</style></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>',
     )
     await fs.writeFile(
         join(root, 'main.tsx'),
@@ -49,14 +47,17 @@ try {
         import * as React from 'react';
         import { createRoot } from 'react-dom/client';
         import { BrowserRouter, NavLink, Routes, Route } from 'react-router';
-        import { LibraryPage } from ${sourcePath(join(project, 'client/page.tsx'))};
+        import registerLibrary from ${sourcePath(join(project, 'dist/client.js'))};
         import { hasUnsavedChanges } from ${sourcePath(join(host, 'client/dirty.ts'))};
         import ${sourcePath(join(host, 'dist', stylesheet))};
-        import ${sourcePath(join(project, 'client/style.css'))};
+        import ${sourcePath(join(project, 'dist/client.css'))};
         window.hasUnsavedChanges = hasUnsavedChanges;
-        createRoot(document.getElementById('root')!).render(<BrowserRouter><div style={{display:'flex'}}>
-            <nav style={{width:180,flexShrink:0,padding:16,display:'grid',alignContent:'start',gap:16}}><NavLink to="/livinglibrary">知识库入口</NavLink><NavLink to="/other">宿主其他页面</NavLink></nav>
-            <div style={{padding:24,minWidth:0,flex:1}}><Routes><Route path="/livinglibrary" element={<LibraryPage />} /><Route path="/other" element={<h1>其他页面</h1>} /></Routes></div>
+        let route;
+        registerLibrary({ slots: { route(value) { route = value } } });
+        const LibraryPage = React.lazy(async () => ({ default: await route.page() }));
+        createRoot(document.getElementById('root')!).render(<BrowserRouter><div style={{display:'flex',height:'100dvh'}}>
+            <nav className="test-host-nav" style={{width:180,flexShrink:0,padding:16,display:'grid',alignContent:'start',gap:16}}><NavLink to={route.path}>{route.title}</NavLink><NavLink to="/other">宿主其他页面</NavLink></nav>
+            <div style={{minWidth:0,flex:1}}><React.Suspense><Routes><Route path={route.path} element={<LibraryPage />} /><Route path="/other" element={<h1>其他页面</h1>} /></Routes></React.Suspense></div>
         </div></BrowserRouter>);
     `,
     )
@@ -136,12 +137,114 @@ try {
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('dialog', (dialog) => dialog.accept())
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/livinglibrary`)
-    const openDocument = () => page.locator('.ll-file-open').filter({ hasText: '正文.md' }).click()
+    async function checkLayout(state) {
+        for (const width of [1440, 390]) {
+            await page.setViewportSize({ width, height: 900 })
+            const metrics = await page.locator('.ll-page').evaluate((element) => {
+                const style = getComputedStyle(element)
+                const heading = element.querySelector('h1').getBoundingClientRect()
+                const bounds = element.getBoundingClientRect()
+                const header = element.querySelector('header').getBoundingClientRect()
+                return {
+                    gutter: parseFloat(style.paddingLeft),
+                    headingInset: heading.left - bounds.left,
+                    overflow: element.scrollWidth - element.clientWidth,
+                    bodyOverflow: document.documentElement.scrollWidth - innerWidth,
+                    overflowY: style.overflowY,
+                    headerGap: element.querySelector('.ll-layout').getBoundingClientRect().top - header.bottom,
+                }
+            })
+            assert.ok(metrics.gutter >= 16, `${state}/${width}: 页面提供内边距`)
+            assert.ok(metrics.headingInset >= 16, `${state}/${width}: 标题不贴边`)
+            assert.ok(
+                metrics.overflow <= 1 && metrics.bodyOverflow <= 1,
+                `${state}/${width}: 无横向溢出 ${JSON.stringify(metrics)}`,
+            )
+            assert.equal(metrics.overflowY, 'auto')
+            assert.ok(metrics.headerGap >= 16, `${state}/${width}: 标题栏不遮挡内容`)
+            await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-${state}-${width}.png`) })
+        }
+        await page.setViewportSize({ width: 1440, height: 900 })
+    }
+    const currentTopic = (name) => page.getByRole('button', { name: `切换知识主题，当前为${name}`, exact: true })
+    async function selectTopic(name) {
+        await page.getByRole('button', { name: /^切换知识主题/ }).click()
+        await page.getByRole('option').filter({ hasText: name }).click()
+    }
+    await page.getByText('尚未创建知识主题', { exact: true }).waitFor()
+    await checkLayout('empty')
+    await page.getByRole('button', { name: '新建主题' }).click()
+    await page.getByLabel('主题名称', { exact: true }).fill('Linux 系统')
+    await page.getByRole('button', { name: '确定', exact: true }).click()
+    await currentTopic('Linux 系统').waitFor()
+    const topic = library.list()[0].id
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: '上传文档', exact: true }).click()
+    await (
+        await chooser
+    ).setFiles([
+        { name: '正文.md', mimeType: 'text/markdown', buffer: Buffer.from('# 初始正文') },
+        {
+            name: '系统运维手册.md',
+            mimeType: 'text/markdown',
+            buffer: Buffer.from(
+                '# 系统运维手册\n\n## 日志检查\n\n使用 **journalctl** 检查服务日志。\n\n## 备份策略\n\n每天备份配置文件。',
+            ),
+        },
+    ])
+    await page.getByRole('button', { name: '开始导入' }).click()
+    await page.getByRole('button', { name: '新建目录' }).click()
+    await page.getByLabel('目录名称', { exact: false }).fill('系统架构/内核')
+    await page.getByRole('button', { name: '确定', exact: true }).click()
+    await page.getByRole('button', { name: '系统架构', exact: true }).waitFor()
+    const importDir = join(root, '常用指令')
+    await fs.mkdir(importDir)
+    await fs.writeFile(join(importDir, '磁盘管理.md'), '# 磁盘管理\n\n## 查看分区')
+    await page.getByRole('button', { name: '更多上传方式' }).click()
+    const directoryChooser = page.waitForEvent('filechooser')
+    await page.getByRole('menuitem', { name: '上传目录' }).click()
+    await (await directoryChooser).setFiles(importDir)
+    await page.getByRole('button', { name: '开始导入' }).click()
+    await page.getByRole('button', { name: '常用指令', exact: true }).click()
+    await page.getByRole('button', { name: '磁盘管理.md 的操作' }).click()
+    await page.getByRole('menuitem', { name: '移动或重命名' }).click()
+    await page.getByLabel('目标路径').fill('常用指令/磁盘分区.md')
+    await page.getByRole('button', { name: '确定' }).click()
+    await page.getByRole('button', { name: '磁盘分区.md', exact: true }).waitFor()
+    await page.getByRole('button', { name: '全部文件' }).click()
+    await library.createTopic('运维规范')
+    await checkLayout('files')
+    await page.setViewportSize({ width: 390, height: 900 })
+    await selectTopic('运维规范')
+    await currentTopic('运维规范').waitFor()
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await selectTopic('Linux 系统')
+    await page.getByRole('tab', { name: '主题索引' }).click()
+    await page.getByRole('button', { name: '系统运维手册.md' }).click()
+    await page.getByRole('article', { name: '正文预览' }).getByRole('heading', { name: '日志检查' }).waitFor()
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    await checkLayout('reading-dark')
+    await page.getByRole('button', { name: '全部文件' }).click()
+    await checkLayout('files-dark')
+    await page.evaluate(() => document.documentElement.classList.remove('dark'))
+    await page.getByRole('button', { name: '系统架构', exact: true }).click()
+    await library.remove(topic, '系统架构')
+    await page.getByText('这个位置已移动或删除').waitFor()
+    assert.equal(await page.getByRole('button', { name: '上传文档' }).count(), 0)
+    await page.getByRole('button', { name: '返回全部文件' }).click()
     const editor = page.getByRole('textbox', { name: 'Markdown 正文' })
+    const openDocument = async () => {
+        await selectTopic('Linux 系统')
+        await page.getByRole('button', { name: '正文.md', exact: true }).click()
+        const edit = page.getByRole('button', { name: '编辑正文', exact: true })
+        await edit.or(editor).first().waitFor()
+        if (await edit.isVisible()) await edit.click()
+    }
     const expectContent = (content) =>
         page.waitForFunction((value) => document.querySelector('textarea')?.value === value, content)
     await openDocument()
     await expectContent('# 初始正文')
+    await checkLayout('editor')
 
     // P1：实际路由卸载、后退和整页刷新均可恢复草稿。
     await editor.fill('跨路由草稿')
@@ -149,7 +252,18 @@ try {
     await page.getByRole('link', { name: '宿主其他页面' }).click()
     await page.getByRole('heading', { name: '其他页面', exact: true }).waitFor()
     await page.goBack()
-    await openDocument()
+    // 先读取另一份文档，再让草稿所在文档首次读取失败；重试应恢复原草稿。
+    await selectTopic('Linux 系统')
+    await page.getByRole('button', { name: '系统运维手册.md', exact: true }).click()
+    await page.getByRole('article', { name: '正文预览' }).waitFor()
+    await page.getByRole('button', { name: '全部文件' }).click()
+    await page.route(
+        '**/test/action/livinglibrary.document',
+        (route) => route.fulfill({ status: 503, json: { error: '正文读取中断' } }),
+        { times: 1 },
+    )
+    await page.getByRole('button', { name: '正文.md', exact: true }).click()
+    await page.getByRole('alert').filter({ hasText: '正文读取中断' }).getByRole('button', { name: '重新加载' }).click()
     await expectContent('跨路由草稿')
     await page.reload()
     await openDocument()
@@ -186,11 +300,7 @@ try {
         await library.upload(topic, '', [{ path: '正文.md', content: newer }], true)
         await expectContent(newer)
         await release()
-        await page.waitForFunction(
-            () =>
-                [...document.querySelectorAll('button')].find((button) => button.textContent.includes('重新加载'))
-                    ?.disabled === false,
-        )
+        await page.waitForFunction(() => document.querySelector('button[aria-label="重新加载"]')?.disabled === false)
         assert.equal(await editor.inputValue(), newer)
         await page.unroute('**/test/topics')
         await page.unroute('**/test/action/livinglibrary.document')
@@ -232,7 +342,7 @@ try {
         window.dispatchEvent(new PopStateEvent('popstate'))
     })
     await page.getByRole('heading', { name: '其他页面', exact: true }).waitFor()
-    await page.getByRole('link', { name: '知识库入口' }).click()
+    await page.getByRole('link', { name: 'LivingLibrary' }).click()
     await openDocument()
     await expectContent('即将重新加载的草稿')
     await editor.fill('返回后的新草稿')
@@ -247,18 +357,19 @@ try {
     const broken = await library.createTopic('待修复')
     await fs.writeFile(join(library.root, broken, '.topic.json'), '{broken')
     await library.reindex(broken).catch(() => {})
-    await page.locator('.ll-topic').filter({ hasText: broken }).click()
+    await selectTopic(broken)
     await page.getByRole('button', { name: '确认', exact: true }).click()
-    await page.getByRole('heading', { name: broken, exact: true }).waitFor()
-    await page.getByRole('button', { name: '重命名主题', exact: true }).click()
+    await currentTopic(broken).waitFor()
+    await page.getByRole('button', { name: '主题操作' }).click()
+    await page.getByRole('menuitem', { name: '重命名主题', exact: true }).click()
     await page.getByLabel('主题名称', { exact: true }).fill('已修复主题')
     await page.getByRole('button', { name: '确定', exact: true }).click()
-    await page.getByRole('heading', { name: '已修复主题', exact: true }).waitFor()
+    await currentTopic('已修复主题').waitFor()
     assert.equal(library.list().find((value) => value.id === broken).error, null)
     assert.equal(library.list().find((value) => value.id === topic).error, null)
     assert.deepEqual(errors, [])
     assert.equal(await page.evaluate(() => window.lastError), undefined)
-    console.log('通过：宿主路由草稿恢复、同标签页刷新、版本刷新与冲突恢复、故障主题管理。')
+    console.log('通过：建库、文件与目录上传、移动、主题选择、索引阅读、宽窄屏布局、草稿恢复、版本冲突与故障主题管理。')
 } finally {
     releaseRead()
     await browser?.close()

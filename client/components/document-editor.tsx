@@ -1,6 +1,7 @@
 import * as React from 'react'
-import { Save, RefreshCw } from 'lucide-react'
-import { Button, Textarea } from '@chatluna/ui-kit'
+import { Eye, Pencil, RefreshCw, Save } from 'lucide-react'
+import { Alert, AlertDescription, Badge, Button, Skeleton, Textarea } from '@chatluna/ui-kit'
+import { Markdown } from '@chatluna/ui-code'
 import type { Heading } from '../../src/shared/contracts.js'
 import type { DocumentEditorState } from '../hooks/use-document-editor.js'
 
@@ -12,7 +13,35 @@ interface Props {
 }
 
 export function DocumentEditor({ state, busy, onSave, onReload }: Props) {
+    if (!state.document) {
+        if (state.error)
+            return (
+                <Alert variant="destructive">
+                    <AlertDescription>{state.error}</AlertDescription>
+                    <Button variant="outline" disabled={busy} onClick={onReload}>
+                        重新加载
+                    </Button>
+                </Alert>
+            )
+        return (
+            <div role="status" aria-label="正在读取文档">
+                <Skeleton className="h-24 w-full" />
+            </div>
+        )
+    }
+    return <LoadedEditor state={state} document={state.document} busy={busy} onSave={onSave} onReload={onReload} />
+}
+
+function LoadedEditor({
+    state,
+    document,
+    busy,
+    onSave,
+    onReload,
+}: Props & { document: NonNullable<DocumentEditorState['document']> }) {
     const editorInput = React.useRef<HTMLTextAreaElement>(null)
+    const [showEditor, setEditing] = React.useState(state.dirty)
+
     function jump(heading: Heading) {
         const area = editorInput.current
         if (!area) return
@@ -21,49 +50,62 @@ export function DocumentEditor({ state, busy, onSave, onReload }: Props) {
         area.scrollTop = Math.max(0, (heading.line - 3) * 24)
     }
 
-    if (state.error && !state.document)
-        return (
-            <p className="ll-error" role="alert">
-                {state.error}
-                <Button variant="outline" disabled={busy} onClick={onReload}>
-                    重新加载
-                </Button>
-            </p>
-        )
-    if (!state.document) return <p role="status">正在读取文档…</p>
     return (
         <div className="ll-document">
             <div className="ll-document-bar">
-                <span>Markdown 正文{state.dirty ? ' · 未保存' : ''}</span>
-                <Button variant="outline" disabled={busy} onClick={onReload}>
-                    <RefreshCw />
-                    重新加载
-                </Button>
-                <Button disabled={busy || !state.dirty || state.conflict} onClick={() => void onSave()}>
-                    <Save />
-                    保存
-                </Button>
+                <div className="ll-section-label">
+                    {showEditor ? '编辑正文' : '正文预览'}
+                    {state.dirty && <Badge variant="secondary">未保存</Badge>}
+                </div>
+                <div className="ll-actions">
+                    <Button
+                        variant={showEditor ? 'ghost' : 'outline'}
+                        disabled={busy}
+                        onClick={() => setEditing(!showEditor)}
+                    >
+                        {showEditor ? <Eye /> : <Pencil />}
+                        {showEditor ? '预览' : '编辑正文'}
+                    </Button>
+                    {showEditor && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="重新加载"
+                            title="重新加载"
+                            disabled={busy}
+                            onClick={onReload}
+                        >
+                            <RefreshCw />
+                        </Button>
+                    )}
+                    {(showEditor || state.dirty) && (
+                        <Button disabled={busy || !state.dirty || state.conflict} onClick={() => void onSave()}>
+                            <Save />
+                            保存
+                        </Button>
+                    )}
+                </div>
             </div>
             {state.conflict && (
-                <p className="ll-error" role="alert">
-                    文档已在其他位置更新，当前草稿已保留。请复制需要保留的修改，再重新加载最新正文。
-                </p>
+                <Alert variant="destructive">
+                    <AlertDescription>
+                        文档已在其他位置更新，当前草稿已保留。请复制需要保留的修改，再重新加载最新正文。
+                    </AlertDescription>
+                </Alert>
             )}
             {state.error && (
-                <p className="ll-error" role="alert">
-                    {state.error}
-                </p>
+                <Alert variant="destructive">
+                    <AlertDescription>{state.error}</AlertDescription>
+                </Alert>
             )}
             {state.storageError && (
-                <p className="ll-error" role="alert">
-                    {state.storageError}
-                </p>
+                <Alert variant="destructive">
+                    <AlertDescription>{state.storageError}</AlertDescription>
+                </Alert>
             )}
-            {state.dirty && !state.storageError && (
-                <p className="ll-muted">草稿暂存在当前标签页，返回此文档可继续编辑。</p>
-            )}
-            <div className="ll-editor-layout">
-                <div>
+            {state.dirty && !state.storageError && <p className="ll-muted">草稿暂存在当前标签页。</p>}
+            {showEditor ? (
+                <div className="ll-editor-layout">
                     <Textarea
                         ref={editorInput}
                         value={state.draft}
@@ -73,26 +115,31 @@ export function DocumentEditor({ state, busy, onSave, onReload }: Props) {
                         aria-label="Markdown 正文"
                         disabled={busy}
                     />
-                </div>
-                <aside className="ll-outline">
-                    <h3>文档目录</h3>
-                    {state.document.headings.map((heading) => (
-                        <button
-                            type="button"
-                            key={heading.anchor}
-                            disabled={state.dirty}
-                            onClick={() => jump(heading)}
-                            style={{ paddingLeft: heading.level === 2 ? 20 : 8 }}
-                        >
-                            {heading.title}
-                        </button>
-                    ))}
-                    {state.document.headings.length === 0 && (
-                        <p className="ll-muted">没有一级或二级标题，可直接读取全文。</p>
+                    {document.headings.length > 0 && (
+                        <aside className="ll-outline" aria-label="文档目录">
+                            <h3 className="ll-section-label">文档目录</h3>
+                            {document.headings.map((heading) => (
+                                <Button
+                                    key={heading.anchor}
+                                    variant="ghost"
+                                    size="sm"
+                                    data-level={heading.level}
+                                    disabled={state.dirty}
+                                    onClick={() => jump(heading)}
+                                    title={heading.title}
+                                >
+                                    {heading.title}
+                                </Button>
+                            ))}
+                            {state.dirty && <p className="ll-muted">保存后更新目录。</p>}
+                        </aside>
                     )}
-                    {state.dirty && <p className="ll-muted">保存后更新目录。</p>}
-                </aside>
-            </div>
+                </div>
+            ) : (
+                <article aria-label="正文预览" className="ll-reading">
+                    {state.draft.trim() ? <Markdown text={state.draft} /> : <p className="ll-muted">文档内容为空。</p>}
+                </article>
+            )}
         </div>
     )
 }

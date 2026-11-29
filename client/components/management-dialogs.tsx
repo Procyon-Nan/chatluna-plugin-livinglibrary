@@ -1,5 +1,15 @@
 import * as React from 'react'
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Input } from '@chatluna/ui-kit'
+import {
+    Button,
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+    Label,
+    Input,
+} from '@chatluna/ui-kit'
 import { callAction } from '@chatluna/ui-client/client'
 import type {} from '../../src/shared/webui.js'
 import type { Topic, LibraryEntry } from '../../src/shared/contracts.js'
@@ -133,9 +143,9 @@ export function ManagementDialogs(props: Props) {
                 >
                     {details.label && (
                         <>
-                            <label className="ll-form-label" htmlFor="ll-name">
+                            <Label className="mb-2" htmlFor="ll-name">
                                 {details.label}
-                            </label>
+                            </Label>
                             <Input
                                 id="ll-name"
                                 autoFocus
@@ -145,7 +155,7 @@ export function ManagementDialogs(props: Props) {
                             />
                         </>
                     )}
-                    <div className="ll-dialog-actions">
+                    <DialogFooter className="mt-4">
                         <Button variant="outline" type="button" disabled={busy} onClick={onClose}>
                             取消
                         </Button>
@@ -156,7 +166,7 @@ export function ManagementDialogs(props: Props) {
                         >
                             {details.label ? '确定' : '确认'}
                         </Button>
-                    </div>
+                    </DialogFooter>
                 </form>
             </DialogContent>
         </Dialog>
