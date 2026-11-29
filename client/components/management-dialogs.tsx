@@ -26,11 +26,13 @@ export type ManagementRequest =
 
 interface Props {
     request: ManagementRequest
+    discardsDraft: boolean
     busy: boolean
     run(action: () => Promise<void>): Promise<void>
     onClose(): void
     onCreated(id: string): void
     onDeleted(): void
+    onEntryChanged(from: string, to?: string): void
 }
 
 interface Details {
@@ -41,7 +43,7 @@ interface Details {
     submit(value: string): Promise<void> | void
 }
 
-function describe({ request, onCreated, onDeleted }: Props): Details {
+function describe({ request, onCreated, onDeleted, onEntryChanged }: Props): Details {
     switch (request.kind) {
         case 'create-topic':
             return {
@@ -69,7 +71,8 @@ function describe({ request, onCreated, onDeleted }: Props): Details {
                 submit: (name) =>
                     callAction('livinglibrary.mkdir', {
                         topic: request.topic.id,
-                        path: request.folder ? `${request.folder}/${name}` : name,
+                        folder: request.folder,
+                        path: name,
                     }),
             }
         case 'move':
@@ -78,8 +81,10 @@ function describe({ request, onCreated, onDeleted }: Props): Details {
                 description: '填写相对于主题根目录的新路径。目录中的文档会一并移动。',
                 label: '目标路径',
                 initialValue: request.entry.path,
-                submit: (to) =>
-                    callAction('livinglibrary.move', { topic: request.topic.id, from: request.entry.path, to }),
+                submit: async (to) => {
+                    await callAction('livinglibrary.move', { topic: request.topic.id, from: request.entry.path, to })
+                    onEntryChanged(request.entry.path, to)
+                },
             }
         case 'delete-topic':
             return {
@@ -94,7 +99,10 @@ function describe({ request, onCreated, onDeleted }: Props): Details {
             return {
                 title: `删除${request.entry.kind === 'directory' ? '目录' : '文档'}？`,
                 description: `${request.entry.path}${request.entry.kind === 'directory' ? ' 及其全部内容' : ''}将被永久删除。`,
-                submit: () => callAction('livinglibrary.remove', { topic: request.topic.id, path: request.entry.path }),
+                submit: async () => {
+                    await callAction('livinglibrary.remove', { topic: request.topic.id, path: request.entry.path })
+                    onEntryChanged(request.entry.path)
+                },
             }
         case 'discard':
             return {
@@ -112,7 +120,7 @@ function describe({ request, onCreated, onDeleted }: Props): Details {
 }
 
 export function ManagementDialogs(props: Props) {
-    const { request, busy, run, onClose } = props
+    const { busy, run, onClose } = props
     const details = describe(props)
     const [value, setValue] = React.useState(details.initialValue ?? '')
     return (
@@ -125,16 +133,14 @@ export function ManagementDialogs(props: Props) {
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>{details.title}</DialogTitle>
-                    <DialogDescription>{details.description}</DialogDescription>
+                    <DialogDescription>
+                        {details.description}
+                        {props.discardsDraft && ' 操作成功后将放弃当前文档尚未保存的修改。'}
+                    </DialogDescription>
                 </DialogHeader>
                 <form
                     onSubmit={(event) => {
                         event.preventDefault()
-                        if (request.kind === 'discard') {
-                            onClose()
-                            request.proceed()
-                            return
-                        }
                         void run(async () => {
                             await details.submit(value)
                             onClose()

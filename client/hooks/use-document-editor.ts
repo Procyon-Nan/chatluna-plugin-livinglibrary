@@ -84,6 +84,8 @@ export function useDocumentEditor(topic: string | undefined, path: string | unde
 
     function discard() {
         if (!topic || !path || !current) return
+        const saved = readDraft(topic, path)
+        if (saved && (saved.content !== current.draft || saved.revision !== current.baseRevision)) return
         clearDraft(topic, path)
         setLoaded({ ...current, draft: current.document.content, baseRevision: current.document.revision })
         setStorageError('')

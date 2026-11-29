@@ -4,6 +4,7 @@ import { defineTool } from '@chatluna/tool'
 import { Schema } from '@chatluna/schema'
 import type { Library } from '../knowledge/library.js'
 import type { Topic, ReadInput } from '../shared/contracts.js'
+import type { PromptPreview } from '../shared/webui.js'
 
 export function catalogPrompt(topics: Topic[]): string {
     const available = topics.filter((topic) => !topic.error)
@@ -26,7 +27,7 @@ export function catalogPrompt(topics: Topic[]): string {
     ].join('\n')
 }
 
-export function registerKnowledge(ctx: Context, library: Library) {
+export function registerKnowledge(ctx: Context, library: Library, enabled: boolean) {
     ctx.tools.define(
         defineTool<ReadInput>({
             name: 'living_library_read',
@@ -50,18 +51,24 @@ export function registerKnowledge(ctx: Context, library: Library) {
             },
         }),
     )
-    ctx.prompt.block({
-        id: 'livinglibrary:catalog',
-        zone: 'system',
-        order: 210,
-        template: false,
-        content: ({ owner }) => {
-            if (
-                !ctx.tools.list(owner).some((tool) => tool.name === 'living_library_read') ||
-                ctx.tools.unavailable(owner).has('living_library_read')
-            )
-                return ''
-            return catalogPrompt(library.list())
-        },
-    })
+    function preview(owner?: object): PromptPreview {
+        if (!enabled) return { status: 'disabled', text: '' }
+        if (
+            !ctx.tools.list(owner).some((tool) => tool.name === 'living_library_read') ||
+            ctx.tools.unavailable(owner).has('living_library_read')
+        )
+            return { status: 'unavailable', text: '' }
+        const text = catalogPrompt(library.list())
+        return { status: text ? 'active' : 'empty', text }
+    }
+
+    if (enabled)
+        ctx.prompt.block({
+            id: 'livinglibrary:catalog',
+            zone: 'system',
+            order: 210,
+            template: false,
+            content: ({ owner }) => preview(owner).text,
+        })
+    return preview
 }

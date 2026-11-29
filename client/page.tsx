@@ -1,22 +1,40 @@
 import * as React from 'react'
-import { Plus } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle, Button, EmptyState, PageHeader, Skeleton } from '@chatluna/ui-kit'
+import { ArrowLeft, Plus } from 'lucide-react'
+import {
+    Alert,
+    AlertDescription,
+    AlertTitle,
+    Button,
+    EmptyState,
+    PageHeader,
+    Skeleton,
+    Tabs,
+    TabsList,
+    TabsTrigger,
+    TabsContent,
+} from '@chatluna/ui-kit'
 import { apiErrorMessage, toast, useLive } from '@chatluna/ui-client/client'
 import type {} from '../src/shared/webui.js'
+import { TopicList } from './components/topic-list.js'
 import { TopicWorkspace } from './components/topic-workspace.js'
-import { findEntry } from './components/file-browser.js'
+import { findEntry } from './components/file-tree.js'
 import { ManagementDialogs, type ManagementRequest } from './components/management-dialogs.js'
 import { useDocumentEditor } from './hooks/use-document-editor.js'
+import { Settings } from './settings.js'
+import { Guide } from './guide.js'
+
+const tabs = { topics: '知识主题', settings: '插件配置', guide: '插件使用指南' }
 
 export function LibraryPage() {
+    const [settingsToolbar, setSettingsToolbar] = React.useState<HTMLDivElement | null>(null)
+    const [tab, setTab] = React.useState('topics')
     const live = useLive('livinglibrary.topics')
     const topics = live.data ?? []
     const [location, setLocation] = React.useState({ topicId: '', path: '', index: false })
     const [busy, setBusy] = React.useState(false)
     const [request, setRequest] = React.useState<ManagementRequest | null>(null)
-    const topic = topics.find((item) => item.id === location.topicId) ?? topics[0]
-    const path = topic?.id === location.topicId ? location.path : ''
-    const index = topic?.id === location.topicId && location.index
+    const topic = topics.find((item) => item.id === location.topicId)
+    const { path, index } = location
     const entry = topic && path ? findEntry(topic.entries, path) : undefined
     const editor = useDocumentEditor(topic?.id, entry?.kind === 'file' && !index ? path : undefined, entry?.revision)
 
@@ -35,39 +53,60 @@ export function LibraryPage() {
         setLocation({ topicId: nextTopic, path: nextPath, index: showIndex })
     }
 
-    function guard(action: () => void) {
-        if (!editor.dirty) return action()
+    function navigate(nextTopic: string, nextPath = '', showIndex = false) {
+        const proceed = () => go(nextTopic, nextPath, showIndex)
+        if (!editor.dirty) return proceed()
         setRequest({
             kind: 'discard',
             proceed: () => {
                 editor.discard()
-                action()
+                proceed()
             },
         })
     }
 
-    function navigate(nextTopic: string, nextPath = '', showIndex = false) {
-        guard(() => go(nextTopic, nextPath, showIndex))
+    function includesDocument(entryPath: string) {
+        return path === entryPath || path.startsWith(entryPath + '/')
     }
 
-    function createTopic() {
-        guard(() => setRequest({ kind: 'create-topic' }))
-    }
+    const changesOpenEntry =
+        (request?.kind === 'move' || request?.kind === 'delete-entry') && includesDocument(request.entry.path)
+    const discardsDraft = editor.dirty && (request?.kind === 'delete-topic' || changesOpenEntry)
 
     const ready = live.status === 'ready'
     let error = live.error
     if (live.status === 'missing') error = '知识主题数据源尚未注册。'
     if (live.status === 'offline') error = '连接已断开，恢复连接后将更新内容。'
     const createButton = (
-        <Button variant={topic ? 'outline' : 'default'} onClick={createTopic} disabled={busy || !ready}>
+        <Button onClick={() => setRequest({ kind: 'create-topic' })} disabled={busy || !ready}>
             <Plus />
             新建主题
         </Button>
     )
     return (
-        <div className="ll-page">
-            <PageHeader title="知识库" actions={topic && createButton} />
-            <div className="ll-layout">
+        <Tabs className="ll-page" value={tab} onValueChange={setTab}>
+            <PageHeader title="livinglibrary">
+                <div className="ll-tab-bar">
+                    <div className="ll-tab-scroll">
+                        <TabsList aria-label="livinglibrary">
+                            {Object.entries(tabs).map(([value, label]) => (
+                                <TabsTrigger key={value} value={value}>
+                                    {label}
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </div>
+                    {tab === 'settings' && <div ref={setSettingsToolbar} className="ll-actions ll-settings-actions" />}
+                    {tab === 'topics' && topic && (
+                        <Button variant="outline" onClick={() => navigate('')} disabled={busy}>
+                            <ArrowLeft />
+                            全部主题
+                        </Button>
+                    )}
+                    {tab === 'topics' && !topic && topics.length > 0 && createButton}
+                </div>
+            </PageHeader>
+            <TabsContent value="topics" keepMounted className="ll-layout">
                 {error && (
                     <Alert variant="destructive">
                         <AlertTitle>无法同步知识库</AlertTitle>
@@ -79,13 +118,14 @@ export function LibraryPage() {
                         <Skeleton className="h-24 w-full" />
                     </div>
                 )}
-                {!topic && ready && !error && (
+                {!topics.length && ready && !error && (
                     <EmptyState
                         title="尚未创建知识主题"
                         hint="先创建一个主题，例如「Linux 系统」，再上传相关文档。目录与章节会自动编入索引。"
                         actions={createButton}
                     />
                 )}
+                {!topic && topics.length > 0 && <TopicList topics={topics} onOpen={navigate} />}
                 {topic && (
                     <TopicWorkspace
                         key={topic.id}
@@ -93,8 +133,6 @@ export function LibraryPage() {
                         path={path}
                         entry={entry}
                         index={index}
-                        topics={topics}
-                        onSelectTopic={navigate}
                         editor={editor}
                         busy={busy || !ready}
                         navigate={(path, index) => navigate(topic.id, path, index)}
@@ -102,7 +140,13 @@ export function LibraryPage() {
                         run={run}
                     />
                 )}
-            </div>
+            </TabsContent>
+            <TabsContent value="settings" keepMounted className="ll-layout">
+                <Settings toolbar={settingsToolbar} />
+            </TabsContent>
+            <TabsContent value="guide" className="ll-layout">
+                <Guide openSettings={() => setTab('settings')} />
+            </TabsContent>
             {request && (
                 <ManagementDialogs
                     key={request.kind}
@@ -111,9 +155,18 @@ export function LibraryPage() {
                     run={run}
                     onClose={() => setRequest(null)}
                     onCreated={(id) => go(id)}
-                    onDeleted={() => go('')}
+                    discardsDraft={discardsDraft}
+                    onDeleted={() => {
+                        if (discardsDraft) editor.discard()
+                        go('')
+                    }}
+                    onEntryChanged={(from, to) => {
+                        if (!topic || !changesOpenEntry) return
+                        if (discardsDraft) editor.discard()
+                        go(topic.id, to ? to + path.slice(from.length) : '')
+                    }}
                 />
             )}
-        </div>
+        </Tabs>
     )
 }

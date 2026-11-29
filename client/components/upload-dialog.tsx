@@ -17,19 +17,21 @@ import {
 } from '@chatluna/ui-kit'
 import { callAction, toast } from '@chatluna/ui-client/client'
 import type {} from '../../src/shared/webui.js'
+import { findEntry } from './file-tree.js'
 import type { Topic } from '../../src/shared/contracts.js'
 import { MAX_FILE_BYTES, MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from '../../src/shared/limits.js'
 
 interface Props {
     topic: Topic
-    folder: string
     busy: boolean
     run(action: () => Promise<void>): Promise<void>
-    children(buttons: React.ReactNode): React.ReactNode
+    children(buttons: React.ReactNode, choose: (folder: string, directory?: boolean) => void): React.ReactNode
 }
 
 /** 上传入口与拖放区域共用一份待上传状态。 */
-export function UploadDialog({ topic, folder, busy, run, children }: Props) {
+export function UploadDialog({ topic, busy, run, children }: Props) {
+    const [folder, setFolder] = React.useState('')
+    const destinationExists = !folder || findEntry(topic.entries, folder)?.kind === 'directory'
     const [uploads, setUploads] = React.useState<File[]>([])
     const [overwrite, setOverwrite] = React.useState(false)
     const [dragging, setDragging] = React.useState(false)
@@ -72,9 +74,15 @@ export function UploadDialog({ topic, folder, busy, run, children }: Props) {
         event.target.value = ''
     }
 
+    function choose(folder: string, directory = false) {
+        setFolder(folder)
+        const input = directory ? folderInput : fileInput
+        input.current?.click()
+    }
+
     const buttons = (
         <div className="ll-upload-buttons">
-            <Button disabled={busy} onClick={() => fileInput.current?.click()}>
+            <Button disabled={busy} onClick={() => choose('')}>
                 <Upload />
                 上传文档
             </Button>
@@ -83,7 +91,7 @@ export function UploadDialog({ topic, folder, busy, run, children }: Props) {
                     <ChevronDown />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => folderInput.current?.click()}>
+                    <DropdownMenuItem onClick={() => choose('', true)}>
                         <Folder />
                         上传目录
                     </DropdownMenuItem>
@@ -110,10 +118,13 @@ export function UploadDialog({ topic, folder, busy, run, children }: Props) {
                 event.preventDefault()
                 dragDepth.current = 0
                 setDragging(false)
-                if (!busy) chooseFiles(event.dataTransfer.files)
+                if (!busy) {
+                    setFolder('')
+                    chooseFiles(event.dataTransfer.files)
+                }
             }}
         >
-            {children(buttons)}
+            {children(buttons, choose)}
             {dragging && (
                 <div className="ll-drop-hint">
                     <Upload />
@@ -132,7 +143,9 @@ export function UploadDialog({ topic, folder, busy, run, children }: Props) {
                     <DialogHeader>
                         <DialogTitle>导入 {uploads.length} 份文档</DialogTitle>
                         <DialogDescription>
-                            保存到 {topic.name ?? topic.id}/{folder}，保留文件名与已有目录层级。
+                            {destinationExists
+                                ? `保存到 ${topic.name ?? topic.id}/${folder}，保留文件名与已有目录层级。`
+                                : '目标目录已移动或删除，请重新选择上传位置。'}
                         </DialogDescription>
                     </DialogHeader>
                     <ul className="ll-upload-list">
@@ -152,7 +165,7 @@ export function UploadDialog({ topic, folder, busy, run, children }: Props) {
                         <Button variant="outline" disabled={busy} onClick={() => setUploads([])}>
                             取消
                         </Button>
-                        <Button disabled={busy} onClick={() => void run(upload)}>
+                        <Button disabled={busy || !destinationExists} onClick={() => void run(upload)}>
                             {busy ? '正在导入…' : '开始导入'}
                         </Button>
                     </DialogFooter>

@@ -6,13 +6,14 @@ import type { Heading } from '../../src/shared/contracts.js'
 import type { DocumentEditorState } from '../hooks/use-document-editor.js'
 
 interface Props {
+    path: string
     state: DocumentEditorState
     busy: boolean
     onSave(): Promise<void>
     onReload(): void
 }
 
-export function DocumentEditor({ state, busy, onSave, onReload }: Props) {
+export function DocumentEditor({ path, state, busy, onSave, onReload }: Props) {
     if (!state.document) {
         if (state.error)
             return (
@@ -29,10 +30,11 @@ export function DocumentEditor({ state, busy, onSave, onReload }: Props) {
             </div>
         )
     }
-    return <LoadedEditor state={state} document={state.document} busy={busy} onSave={onSave} onReload={onReload} />
+    return <LoadedEditor path={path} state={state} document={state.document} busy={busy} onSave={onSave} onReload={onReload} />
 }
 
 function LoadedEditor({
+    path,
     state,
     document,
     busy,
@@ -54,7 +56,7 @@ function LoadedEditor({
         <div className="ll-document">
             <div className="ll-document-bar">
                 <div className="ll-section-label">
-                    {showEditor ? '编辑正文' : '正文预览'}
+                    <span className="ll-truncate" title={path}>{path}</span>
                     {state.dirty && <Badge variant="secondary">未保存</Badge>}
                 </div>
                 <div className="ll-actions">

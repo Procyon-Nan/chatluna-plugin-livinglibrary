@@ -45,6 +45,7 @@ export function TopicIndex({ topic, onOpen }: { topic: Topic; onOpen(path: strin
         return <EmptyState title="暂无索引条目" hint="导入文档后，这里会列出文件路径和一、二级标题。" />
     return (
         <div className="ll-index">
+            <h2 className="ll-section-label">主题索引</h2>
             <IndexEntries entries={topic.entries} onOpen={onOpen} />
             <details className="ll-source">
                 <summary>查看 {INDEX_FILE} 原文</summary>

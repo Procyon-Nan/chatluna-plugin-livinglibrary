@@ -61,7 +61,10 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
         overwrite: false,
     })
     assert.equal(states.get('livinglibrary.topics').get()[0].documents, 1)
+    const preview = () => states.get('livinglibrary.prompt').get()
+    assert.equal(preview().status, 'active')
     const prompt = await ctx.prompt.render()
+    assert.equal(prompt.system.trim(), preview().text.trim())
     assert.match(prompt.system, /Linux 系统/)
     assert.match(prompt.system, /运维\//)
     assert.doesNotMatch(prompt.system, /部署.md|安装正文/)
@@ -73,8 +76,16 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     assert.match(section.content, /安装正文/)
     await invoke('livinglibrary.renameTopic', { topic: id, name: 'Linux 运维' })
     assert.match((await ctx.prompt.render()).system, /Linux 运维/)
+    assert.match(preview().text, /Linux 运维/)
     await fiber.dispose()
     assert.equal(fiber.state, FiberState.DISPOSED)
     assert.ok(!ctx.tools.list().some((tool) => tool.name === 'living_library_read'))
     assert.doesNotMatch((await ctx.prompt.render()).system, /Linux 运维/)
+
+    await ctx.plugin(library, { dataDirectory, injectSystemPrompt: false })
+    assert.deepEqual(preview(), { status: 'disabled', text: '' })
+    assert.doesNotMatch((await ctx.prompt.render()).system, /living_library_read|Linux 运维/)
+    const read = ctx.tools.list().find((tool) => tool.name === 'living_library_read')
+    assert.match((await read.run({ topic: 'Linux 运维', reference: '_index.md' }, {})).content, /部署.md/)
+
 })

@@ -134,8 +134,8 @@ export class Library {
         })
     }
 
-    mkdir(id: string, path: string) {
-        return this.mutate(id, () => files.mkdir(join(this.root, id), path))
+    mkdir(id: string, path: string, folder = '') {
+        return this.mutate(id, () => files.mkdir(join(this.root, id), path, folder))
     }
 
     upload(id: string, folder: string, documents: UploadFile[], overwrite = false) {

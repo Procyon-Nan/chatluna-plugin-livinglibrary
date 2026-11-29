@@ -7,6 +7,9 @@ import { build, preview } from 'vite'
 import { chromium } from 'playwright'
 import { Context } from 'cordis'
 import { Library } from '../../lib/knowledge/library.js'
+import { Config } from '../../lib/index.js'
+import { schemaDocument } from '@chatluna/schema'
+import { catalogPrompt } from '../../lib/integrations/bot.js'
 import { registerAPI } from '../../lib/integrations/webui/actions.js'
 
 // 使用真实页面、BrowserRouter、宿主脏状态接口和插件 API；测试传输只替换 WebSocket。
@@ -31,7 +34,9 @@ try {
             actions.set(name, { options, run })
         },
     })
-    registerAPI(ctx, library)
+    const instance = 'test:livinglibrary'
+    let configDocument = { values: {}, credentials: {}, revision: 'original' }
+    registerAPI(ctx, library, instance)
     const require = createRequire(import.meta.url)
     const host = dirname(require.resolve('@chatluna/ui-client/package.json'))
     const stylesheet = (await fs.readdir(join(host, 'dist'))).find((name) => /^index-.*\.css$/.test(name))
@@ -65,17 +70,29 @@ try {
         join(root, 'transport.tsx'),
         `
         import * as React from 'react';
+        export { ApiError } from ${sourcePath(join(host, 'client/api/client.ts'))};
+        export { useSchemaRevision } from ${sourcePath(join(host, 'client/components/schema.ts'))};
+        export { schemaOf } from ${sourcePath(join(host, 'client/plugins/schema.ts'))};
+        export const useLocale = () => ({ active: 'zh' });
+        export function useAction(name, options) {
+            const [pending, setPending] = React.useState(false);
+            return Object.assign(async (input) => {
+                setPending(true);
+                try { await callAction(name, input); options.onSuccess() }
+                finally { setPending(false) }
+            }, { pending, offline: Boolean(window.testOffline) })
+        }
         export { useDirtyGuard } from ${sourcePath(join(host, 'client/dirty.ts'))};
         export const apiErrorMessage = (error: Error) => error.message;
         export const toast = { error: (text: string) => { window.lastError = text }, success: (text: string) => { window.lastToast = text } };
-        export function useLive() {
+        export function useLive(name) {
             const [state, setState] = React.useState<any>({ status: 'loading' });
             React.useEffect(() => {
                 let active = true;
-                const refresh = () => fetch('/test/topics').then(r => r.json()).then(data => { if (active) setState({ status: 'ready', data }) });
+                const refresh = () => fetch(name === 'livinglibrary.topics' ? '/test/topics' : '/test/state/' + name).then(r => r.json()).then(data => { if (active) setState(window.testOffline ? { status: 'offline', data } : { status: 'ready', data }) });
                 refresh(); const timer = setInterval(refresh, 80);
                 return () => { active = false; clearInterval(timer) };
-            }, []);
+            }, [name]);
             return state;
         }
         export async function callAction(name: string, input: unknown) {
@@ -108,9 +125,25 @@ try {
                         res.setHeader('content-type', 'application/json')
                         try {
                             if (req.url === '/test/topics') return res.end(JSON.stringify(library.list()))
+                            if (req.url === '/test/state/livinglibrary.settingsEntry') return res.end(JSON.stringify(instance))
+                            if (req.url === '/test/state/plugins.runtime') return res.end(JSON.stringify({ schema: schemaDocument(Config) }))
+                            if (req.url === '/test/state/plugins.document') return res.end(JSON.stringify(configDocument))
+                            if (req.url === '/test/state/livinglibrary.prompt') {
+                                const enabled = configDocument.values.injectSystemPrompt !== false
+                                const text = enabled ? catalogPrompt(library.list()) : ''
+                                const status = enabled ? (text ? 'active' : 'empty') : 'disabled'
+                                return res.end(JSON.stringify({ status, text }))
+                            }
                             let body = ''
                             for await (const part of req) body += part
                             const name = req.url.slice('/test/action/'.length)
+                            if (name === 'plugins.save') {
+                                const { id, revision, config } = JSON.parse(body)
+                                assert.equal(id, instance)
+                                assert.equal(revision, configDocument.revision)
+                                configDocument = { values: config, credentials: {}, revision: revision + '1' }
+                                return res.end('{}')
+                            }
                             if (name === 'livinglibrary.document' && heldRead) {
                                 const pending = heldRead
                                 heldRead = undefined
@@ -166,10 +199,14 @@ try {
         }
         await page.setViewportSize({ width: 1440, height: 900 })
     }
-    const currentTopic = (name) => page.getByRole('button', { name: `切换知识主题，当前为${name}`, exact: true })
+    const currentTopic = (name) => page.getByRole('heading', { name, exact: true, level: 2 })
+    const allTopics = page.getByRole('button', { name: '全部主题', exact: true })
+    const topicRow = (name) => page.getByRole('region', { name: '知识主题' }).getByRole('button').filter({ hasText: name })
+    const tree = page.getByRole('navigation', { name: '主题文件' })
     async function selectTopic(name) {
-        await page.getByRole('button', { name: /^切换知识主题/ }).click()
-        await page.getByRole('option').filter({ hasText: name }).click()
+        if (await currentTopic(name).isVisible()) return
+        if (await allTopics.isVisible()) await allTopics.click()
+        await topicRow(name).click()
     }
     await page.getByText('尚未创建知识主题', { exact: true }).waitFor()
     await checkLayout('empty')
@@ -206,32 +243,126 @@ try {
     await (await directoryChooser).setFiles(importDir)
     await page.getByRole('button', { name: '开始导入' }).click()
     await page.getByRole('button', { name: '常用指令', exact: true }).click()
+    await tree.getByRole('button', { name: '磁盘管理.md', exact: true }).click()
+    await page.getByRole('article').getByRole('heading', { name: '查看分区' }).waitFor()
     await page.getByRole('button', { name: '磁盘管理.md 的操作' }).click()
     await page.getByRole('menuitem', { name: '移动或重命名' }).click()
     await page.getByLabel('目标路径').fill('常用指令/磁盘分区.md')
     await page.getByRole('button', { name: '确定' }).click()
     await page.getByRole('button', { name: '磁盘分区.md', exact: true }).waitFor()
-    await page.getByRole('button', { name: '全部文件' }).click()
+    await page.locator('.ll-document-bar').getByText('常用指令/磁盘分区.md').waitFor()
     await library.createTopic('运维规范')
-    await checkLayout('files')
+    await page.reload()
+    await topicRow('Linux 系统').waitFor()
+    await topicRow('运维规范').waitFor()
+    assert.equal(await tree.count(), 0)
+    await checkLayout('topics')
+    const tab = (name) => page.getByRole('tab', { name, exact: true })
+    await page.getByRole('heading', { name: 'livinglibrary', exact: true }).waitFor()
+    const saveSettings = page.getByRole('button', { name: '保存更改' })
+    const injection = page.getByRole('switch', { name: '注入系统提示词', exact: true })
+    for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        let origin
+        for (const name of ['知识主题', '插件使用指南', '插件配置']) {
+            await tab(name).click()
+            const panel = page.getByRole('tabpanel', { name })
+            if (name === '插件配置') await injection.waitFor()
+            const bounds = await panel.evaluate((element) => {
+                const rect = (node) => node.getBoundingClientRect()
+                const tabs = rect(document.querySelector('[role=tablist]'))
+                const content = rect(element)
+                return [tabs.x, tabs.y, content.x, content.y]
+            })
+            if (origin) assert.deepEqual(bounds, origin, `${width}px 切页时标签栏和面板位置应保持稳定`)
+            origin = bounds
+            if (name === '知识主题') continue
+            const panelBox = await panel.boundingBox()
+            const content = name === '插件配置' ? panel.locator('fieldset').first() : panel.locator('nav').locator('..')
+            const contentBox = await content.boundingBox()
+            const maxWidth = name === '插件配置' ? 768 : 1024
+            assert.equal(contentBox.width, Math.min(panelBox.width, maxWidth))
+            assert.ok(Math.abs((panelBox.width - contentBox.width) / 2 - (contentBox.x - panelBox.x)) < 1)
+            if (name === '插件使用指南') {
+                const nav = panel.getByRole('navigation', { name: '本页目录' })
+                const navBox = await nav.boundingBox()
+                const article = await panel.getByRole('article').boundingBox()
+                if (width === 1440) assert.ok(navBox.x >= article.x + article.width)
+                else assert.ok(navBox.y + navBox.height <= article.y)
+                await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-guide-${width}.png`) })
+                await nav.getByRole('button', { name: 'Bot 怎样查阅知识库' }).click()
+                assert.equal(await page.evaluate(() => document.activeElement.id), 'livinglibrary-guide-bot')
+                await panel.getByRole('button', { name: '打开插件配置' }).click()
+            }
+        }
+        const tabsBox = await page.getByRole('tablist').boundingBox()
+        for (const button of [page.getByRole('button', { name: '放弃更改' }), saveSettings]) {
+            const box = await button.boundingBox()
+            assert.ok(Math.abs(box.y + box.height / 2 - tabsBox.y - tabsBox.height / 2) < 1)
+            assert.ok(box.x >= tabsBox.x + tabsBox.width && box.x + box.width <= width)
+        }
+        await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-settings-${width}.png`) })
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    assert.equal(await tab('系统提示词').count(), 0)
+    await page.locator('.ll-prompt').waitFor()
+    assert.equal(await page.locator('.ll-prompt').textContent(), catalogPrompt(library.list()))
+    await injection.waitFor()
+    assert.equal(await injection.isChecked(), true)
+    await injection.click()
+    await page.getByRole('button', { name: '放弃更改' }).click()
+    assert.equal(await injection.isChecked(), true)
+    await injection.click()
+    await page.evaluate(() => { window.testOffline = true })
+    await page.getByText('与宿主的连接已断开。', { exact: true }).waitFor()
+    assert.equal(await saveSettings.isDisabled(), true)
+    await page.evaluate(() => { window.testOffline = false })
+    await page.locator('.ll-prompt').waitFor()
+    assert.equal(await injection.isChecked(), false)
+    await saveSettings.click()
+    await page.waitForFunction(() => window.lastToast === '插件配置已保存。')
+    assert.equal(configDocument.values.injectSystemPrompt, false)
+    await page.getByText('系统提示词注入已关闭', { exact: false }).waitFor()
+    await tab('知识主题').click()
+    const search = page.getByRole('searchbox', { name: '查找主题' })
+    await search.fill('运维')
+    assert.equal(await topicRow('Linux 系统').count(), 0)
     await page.setViewportSize({ width: 390, height: 900 })
     await selectTopic('运维规范')
     await currentTopic('运维规范').waitFor()
-    await page.setViewportSize({ width: 1440, height: 900 })
     await selectTopic('Linux 系统')
-    await page.getByRole('tab', { name: '主题索引' }).click()
-    await page.getByRole('button', { name: '系统运维手册.md' }).click()
-    await page.getByRole('article', { name: '正文预览' }).getByRole('heading', { name: '日志检查' }).waitFor()
+    const indexReader = page.getByRole('region', { name: '阅读区' })
+    await tree.getByRole('button', { name: '主题索引' }).click()
+    await indexReader.getByRole('button', { name: '磁盘分区.md' }).click()
+    await indexReader.getByRole('heading', { name: '查看分区' }).waitFor()
+    assert.equal(await tree.isVisible(), false)
+    await page.getByRole('button', { name: '文件目录', exact: true }).click()
+    const selected = tree.getByRole('button', { name: '磁盘分区.md', exact: true })
+    assert.equal(await selected.getAttribute('aria-current'), 'page')
+    await tree.getByRole('button', { name: '系统运维手册.md', exact: true }).click()
+    await indexReader.getByRole('heading', { name: '日志检查' }).waitFor()
+    assert.equal(await indexReader.locator('strong').innerText(), 'journalctl')
     await page.evaluate(() => document.documentElement.classList.add('dark'))
     await checkLayout('reading-dark')
-    await page.getByRole('button', { name: '全部文件' }).click()
-    await checkLayout('files-dark')
+    const sidebarBounds = await tree.boundingBox()
+    const bodyBounds = await indexReader.boundingBox()
+    assert.ok(sidebarBounds.x + sidebarBounds.width <= bodyBounds.x)
+    await tree.getByRole('button', { name: '系统架构', exact: true }).click()
+    await tree.getByRole('button', { name: '内核', exact: true }).waitFor()
+    await indexReader.getByRole('heading', { name: '日志检查' }).waitFor()
+    await tree.getByRole('button', { name: '系统架构', exact: true }).click()
+    assert.equal(await tree.getByRole('button', { name: '内核', exact: true }).count(), 0)
     await page.evaluate(() => document.documentElement.classList.remove('dark'))
-    await page.getByRole('button', { name: '系统架构', exact: true }).click()
+    // 已选上传目标被外部删除时，禁止将文件导入失效的位置。
+    await tree.getByRole('button', { name: '系统架构 的操作' }).click()
+    const nestedChooser = page.waitForEvent('filechooser')
+    await page.getByRole('menuitem', { name: '上传文档' }).click()
+    await (await nestedChooser).setFiles({ name: '测试.md', mimeType: 'text/markdown', buffer: Buffer.from('# 测试') })
+    await page.getByText('保存到 Linux 系统/系统架构', { exact: false }).waitFor()
     await library.remove(topic, '系统架构')
-    await page.getByText('这个位置已移动或删除').waitFor()
-    assert.equal(await page.getByRole('button', { name: '上传文档' }).count(), 0)
-    await page.getByRole('button', { name: '返回全部文件' }).click()
+    await page.getByText('目标目录已移动或删除', { exact: false }).waitFor()
+    assert.equal(await page.getByRole('button', { name: '开始导入' }).isDisabled(), true)
+    await page.getByRole('button', { name: '取消', exact: true }).click()
     const editor = page.getByRole('textbox', { name: 'Markdown 正文' })
     const openDocument = async () => {
         await selectTopic('Linux 系统')
@@ -248,6 +379,11 @@ try {
 
     // P1：实际路由卸载、后退和整页刷新均可恢复草稿。
     await editor.fill('跨路由草稿')
+    await tree.getByRole('button', { name: '正文.md 的操作' }).click()
+    await page.getByRole('menuitem', { name: '移动或重命名' }).click()
+    await page.getByText('操作成功后将放弃当前文档尚未保存的修改。', { exact: false }).waitFor()
+    await page.getByRole('button', { name: '取消', exact: true }).click()
+    assert.equal(await editor.inputValue(), '跨路由草稿')
     await page.waitForFunction(() => window.hasUnsavedChanges())
     await page.getByRole('link', { name: '宿主其他页面' }).click()
     await page.getByRole('heading', { name: '其他页面', exact: true }).waitFor()
@@ -256,7 +392,6 @@ try {
     await selectTopic('Linux 系统')
     await page.getByRole('button', { name: '系统运维手册.md', exact: true }).click()
     await page.getByRole('article', { name: '正文预览' }).waitFor()
-    await page.getByRole('button', { name: '全部文件' }).click()
     await page.route(
         '**/test/action/livinglibrary.document',
         (route) => route.fulfill({ status: 503, json: { error: '正文读取中断' } }),
@@ -357,8 +492,9 @@ try {
     const broken = await library.createTopic('待修复')
     await fs.writeFile(join(library.root, broken, '.topic.json'), '{broken')
     await library.reindex(broken).catch(() => {})
-    await selectTopic(broken)
+    await allTopics.click()
     await page.getByRole('button', { name: '确认', exact: true }).click()
+    await topicRow(broken).click()
     await currentTopic(broken).waitFor()
     await page.getByRole('button', { name: '主题操作' }).click()
     await page.getByRole('menuitem', { name: '重命名主题', exact: true }).click()
@@ -369,7 +505,7 @@ try {
     assert.equal(library.list().find((value) => value.id === topic).error, null)
     assert.deepEqual(errors, [])
     assert.equal(await page.evaluate(() => window.lastError), undefined)
-    console.log('通过：建库、文件与目录上传、移动、主题选择、索引阅读、宽窄屏布局、草稿恢复、版本冲突与故障主题管理。')
+    console.log('通过：主题导航、配置保存、提示词预览、使用指南、文档管理、宽窄屏布局、草稿恢复与版本冲突。')
 } finally {
     releaseRead()
     await browser?.close()

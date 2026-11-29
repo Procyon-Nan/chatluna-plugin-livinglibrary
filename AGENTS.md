@@ -54,11 +54,14 @@ livinglibrary/
 ├── client/
 │   ├── index.ts                    # 页面注册
 │   ├── page.tsx                    # 页面组合、主题和路径导航
+│   ├── settings.tsx                # 宿主插件实例配置表单
+│   ├── guide.tsx                   # 插件使用指南
+│   ├── prompt-preview.tsx          # 实时系统提示词片段
 │   ├── editor-drafts.ts            # 按主题和路径保存当前标签页草稿
 │   ├── components/
-│   │   ├── topic-picker.tsx        # 知识主题选择与搜索
+│   │   ├── topic-list.tsx          # 主题总览与搜索
 │   │   ├── topic-workspace.tsx     # 当前主题的文档与索引视图、主题操作菜单
-│   │   ├── file-browser.tsx        # 目录、面包屑与操作入口
+│   │   ├── file-tree.tsx           # 可展开的目录树与文件操作
 │   │   ├── document-editor.tsx     # 正文编辑与章节导航
 │   │   ├── topic-index.tsx         # 主题索引展示
 │   │   ├── upload-dialog.tsx       # 上传状态、入口与拖放区域

@@ -166,14 +166,25 @@ export async function scanTopic(root: string): Promise<SourceEntry[]> {
     return walk('')
 }
 
-export async function mkdir(root: string, path: string) {
-    const target = await resolvePath(root, path)
+async function requireFolder(root: string, folder: string) {
+    const path = await resolvePath(root, folder, true)
+    try {
+        if ((await fs.stat(path)).isDirectory()) return
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    throw new Error('目标目录已移动或删除，请重新选择。')
+}
+
+export async function mkdir(root: string, path: string, folder = '') {
+    await requireFolder(root, folder)
+    const target = await resolvePath(root, folder ? `${folder}/${path}` : path)
     if (await exists(target)) throw new Error('该路径已经存在。')
     await fs.mkdir(target, { recursive: true })
 }
 
 export async function upload(root: string, folder: string, files: UploadFile[], overwrite = false) {
-    await resolvePath(root, folder, true)
+    await requireFolder(root, folder)
     if (files.length === 0 || files.length > MAX_UPLOAD_FILES) throw new Error('每次上传 1 至 100 份文档。')
     if (files.reduce((size, file) => size + Buffer.byteLength(file.content), 0) > MAX_UPLOAD_BYTES) {
         throw new Error('每批上传文档总大小不能超过 10 MiB。')
