@@ -1,6 +1,61 @@
 # LivingLibrary
 
-LivingSystem 的 ChatLuna v2 知识库插件。当前版本提供 Cordis 插件入口，加载时输出 `LivingLibrary 已加载`。知识录入和查询功能待开发。
+LivingSystem 的 ChatLuna v2 知识库插件。用户在 WebUI 中创建知识主题并上传 Markdown，插件自动建立目录和章节索引，供 Bot 按需查阅。所有 Bot 共用全部主题。
+
+## 使用
+
+1. 在宿主的「扩展」分组中加载 `chatluna-plugin-livinglibrary`，打开「知识库」页面（`/livinglibrary`）。
+2. 新建知识主题，例如「Linux 系统」。直接上传 `.md` 文件，或先建立任意层级的目录。支持一次上传多份文件和上传目录。
+3. 点击「查看主题索引」检查自动生成的 `_index.md`。点击文档可编辑 Markdown 正文，保存后自动更新索引。
+4. Bot 的系统提示词展示主题名称及各主题根目录的知识文件、目录名。Bot 决定查阅时，先通过 `living_library_read` 读取主题的 `_index.md`，再按索引读取文件或章节。
+
+文件名和手动目录结构保留。索引到 Markdown 的一级、二级标题为止；三级以下标题作为正文保留，代码块和引用中的标题不进入索引。无标题文档、标题前的前言以及一级标题下的正文都可以读取。一级标题的读取范围包括其下的二级标题，直到下一处一级标题。
+
+支持主题重命名与删除、目录新建、文件或目录移动和重命名、文档删除与编辑。删除操作在页面中确认；上传默认拒绝覆盖同名文件，用户可显式勾选覆盖。Markdown 内已有的相对链接保留原样，移动文件时请检查这些链接。
+
+当前接收 UTF-8 `.md` 文件，单份最大 2 MiB，每批最多 100 份、总计 10 MiB。图片、附件链接保留在正文中；本版上传入口仅接收 Markdown。自动分类与模型整理留待后续版本。
+
+## 保存与索引
+
+`dataDirectory` 默认是 `data/livinglibrary`，相对于 ChatLuna 的运行目录，也可配置绝对路径。
+
+```text
+data/livinglibrary/
+└── <主题 ID>/
+    ├── .topic.json          # 主题名称，ID 由目录保存
+    ├── _index.md           # 自动生成的完整主题导航
+    ├── 入门.md
+    └── 系统运维/
+        └── 部署.md
+```
+
+正文保存在真实 Markdown 文件中。WebUI 操作完成后更新索引；运行期间也监听外部编辑，启动时重建索引。索引失败的主题在页面中显示原因，并暂停向 Bot 提供内容；修复文件后可重建索引。主题内不支持符号链接，`_index.md` 是插件保留文件名。
+
+提示词使用已经生成的内存概览，生成回复前不扫描文件、不调用额外模型。读取使用同一份内存快照，正文读取统一为 LF 换行。索引和正文按最多 12,000 个字符分页，返回 `nextOffset` 和 `revision`；续读必须携带版本，文件变化后重新读取索引。
+
+## Bot 工具
+
+`living_library_read` 参数：
+
+| 参数 | 用途 |
+| --- | --- |
+| `topic` | 系统提示词中的知识主题名称。 |
+| `reference` | 首次查询传 `_index.md`，之后使用索引中的相对链接，如 `./系统运维/部署.md#安装`。 |
+| `revision` | 章节读取使用索引列出的文件版本；续读使用上一次返回的版本。 |
+| `offset` | 续读时传上一次返回的 `nextOffset`，首次读取省略。 |
+
+“先读取索引”由系统提示词和工具说明引导 Bot 执行。工具只读，文档管理通过 WebUI 完成。主题概览在读取工具可用时注入；插件卸载后撤回工具和提示词。WebUI 管理操作要求宿主权限等级 4。
+
+## 源码组织
+
+- `src/knowledge/`：主题业务、文件访问、Markdown 解析、主题索引与读取。
+- `src/integrations/`：ChatLuna Bot 工具、提示词和 WebUI 接入。
+- `src/shared/`：前后端共享的数据契约和上传限制。
+- `client/components/`、`client/hooks/`：页面组件与文档编辑状态。
+
+主题快照与写入队列由 `Library` 统一管理。目录树和依赖规则见 [AGENTS.md](AGENTS.md)，设计依据见[模块边界记录](.agent/note/implemented/architecture/2026-11-29-module-boundaries.md)。
+
+## 开发
 
 在 ChatLuna 模板的 `external/livinglibrary/` 下开发，使用 Node.js 24+ 和 Yarn 4。在模板根目录运行：
 
@@ -8,8 +63,6 @@ LivingSystem 的 ChatLuna v2 知识库插件。当前版本提供 Cordis 插件�
 yarn install
 yarn workspace chatluna-plugin-livinglibrary build
 ```
-
-在宿主的「扩展」分组中按包名 `chatluna-plugin-livinglibrary` 加载。插件在 WebUI 服务就绪后注册客户端入口，目前只提供中英文标题。
 
 以下命令在插件目录运行：
 
@@ -19,6 +72,6 @@ yarn workspace chatluna-plugin-livinglibrary build
 | `yarn dev:server` | 监听服务端源码并编译到 `lib/`。 |
 | `yarn build` | 编译服务端、检查前端类型并生成 `dist/client.js`。 |
 | `yarn clean` | 清理服务端、前端构建产物和 TypeScript 增量记录。 |
-| `yarn test` | 构建后验证插件生命周期和 WebUI 入口。 |
+| `yarn test` | 构建后验证 Markdown 索引、文件管理、读取边界、外部编辑及宿主提示词和工具生命周期。 |
 | `npm pack --dry-run` | 查看当前构建产物的 npm 打包清单。 |
 | `npm run pub` | 清理旧产物、重新构建，并把 `package.json` 中的版本发布到 npm 公共仓库。 |

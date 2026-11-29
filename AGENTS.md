@@ -33,24 +33,62 @@ LivingLibrary 是 ChatLuna v2 的知识库插件，npm 包名为 `chatluna-plugi
 
 ```text
 livinglibrary/
-├── client/index.ts      # WebUI 客户端入口
-├── doc/v1/              # v1 知识库设计与调研原文
-├── src/index.ts         # Cordis 插件入口
-├── src/webui.ts         # 挂载前端资源与开发重载
-├── scripts/             # 前端构建、监听与产物清理
-├── tests/               # 插件生命周期验证
-├── package.json         # 包入口、依赖和开发、构建、发布命令
-├── tsconfig.json        # 服务端编译配置
-├── tsconfig.client.json # WebUI 类型检查
-├── .gitignore           # 本地文件和构建产物的忽略规则
-├── AGENTS.md            # 项目协作规范
-├── README.md            # 插件说明
-├── CHANGELOG.md         # 版本变更记录
-├── LICENSE              # AGPL-3.0-only
-└── .agent/note/         # Agent Note 工作流与设计决策
+├── src/
+│   ├── index.ts                    # 插件配置、组装与生命周期
+│   ├── knowledge/
+│   │   ├── library.ts              # 业务入口、写入队列与主题快照
+│   │   ├── files.ts                # 磁盘读写、扫描与路径约束
+│   │   ├── watcher.ts              # 文件事件合并与监听释放
+│   │   ├── markdown.ts             # 单文档标题、范围与版本解析
+│   │   ├── topic-index.ts          # 主题目录及 _index.md 构建
+│   │   └── reader.ts               # 引用、章节与分页读取
+│   ├── integrations/
+│   │   ├── bot.ts                  # 系统提示词与工具注册
+│   │   └── webui/
+│   │       ├── actions.ts          # WebUI 状态、动作与权限
+│   │       └── assets.ts           # 前端资源挂载与开发重载
+│   └── shared/
+│       ├── contracts.ts            # 公开数据结构
+│       ├── limits.ts               # 保留索引名称与上传限制
+│       └── webui.ts                # WebUI 状态与动作契约
+├── client/
+│   ├── index.ts                    # 页面注册
+│   ├── page.tsx                    # 页面组合、主题和路径导航
+│   ├── components/
+│   │   ├── topic-sidebar.tsx       # 主题列表
+│   │   ├── file-browser.tsx        # 目录、面包屑与操作入口
+│   │   ├── document-editor.tsx     # 正文编辑与章节导航
+│   │   ├── topic-index.tsx         # 主题索引展示
+│   │   ├── upload-dialog.tsx       # 上传状态、入口与拖放区域
+│   │   └── management-dialogs.tsx  # 新建、移动、删除与确认表单
+│   ├── hooks/use-document-editor.ts # 加载、草稿、保存与未保存状态
+│   └── style.css                   # 页面样式
+├── tests/
+│   ├── markdown.test.mjs           # 标题解析与引用
+│   ├── library.test.mjs            # 管理、索引、读取与监听
+│   └── plugin.test.mjs             # 宿主接入与生命周期
+├── scripts/                        # 开发、构建与清理脚本
+├── doc/                            # 调查指南、调查结果与 v1 原文
+├── .agent/note/                    # 工作流与设计决策
+├── package.json                    # 包入口、依赖与命令
+├── tsconfig.json                   # 服务端编译配置
+├── tsconfig.client.json            # 前端类型检查
+├── .gitignore                      # 本地文件与产物忽略规则
+├── AGENTS.md                       # 开发规范
+├── README.md                       # 插件说明
+├── CHANGELOG.md                    # 版本变更记录
+└── LICENSE                         # AGPL-3.0-only
 ```
 
 目录树记录当前已落地文件。新增、删除、移动或重命名文件时同步更新本节。
+
+### 模块边界
+
+- `knowledge/` 不导入 ChatLuna、Cordis 或前端模块；`integrations/` 调用知识库业务入口，负责宿主参数与权限。
+- `Library` 独占主题快照、写入队列和业务订阅通知。文件模块返回磁盘结果，监听模块报告主题变化，索引与读取模块不执行磁盘操作。
+- 前端对 `src/` 的引用限于 `shared/`；共享模块保持浏览器可用，内部缓存、文件句柄和宿主注册对象留在所属模块。
+- 页面拥有主题与路径导航，编辑 hook 拥有草稿和保存状态，上传组件拥有待上传文件，管理弹窗拥有输入值。
+- 模块优先使用普通函数；只有长期状态或资源生命周期需要独立所有者时才新增类。
 
 ## 文档索引
 
@@ -58,6 +96,8 @@ livinglibrary/
 | --- | --- |
 | [README.md](README.md) | 插件现状、开发命令、构建与发布方法 |
 | [CHANGELOG.md](CHANGELOG.md) | 各版本的变更记录 |
+| [doc/knowledge-document-research-guide.md](doc/knowledge-document-research-guide.md) | 知识文档存储、组织与维护方式的调查任务及交付要求 |
+| [doc/LivingLibrary_知识文档存在形式调查_2026-11-29.md](doc/LivingLibrary_知识文档存在形式调查_2026-11-29.md) | 文档形式调查结果，候选方案与证据记录 |
 | [.agent/note/README.zh.md](.agent/note/README.zh.md) | Agent Note 的撰写格式、分类、状态转换和归档规则 |
 
 Agent Note 只保留工作流入口，具体记录通过生命周期、类别目录及文内交叉链接查找，不逐篇追加到本索引。

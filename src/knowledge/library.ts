@@ -1,0 +1,184 @@
+import { randomUUID } from 'node:crypto'
+import { resolve, join } from 'node:path'
+import type { Topic, ReadInput, ReadResult, UploadFile, DocumentContent } from '../shared/contracts.js'
+import * as files from './files.js'
+import { parseDocument } from './markdown.js'
+import { buildTopicSnapshot, type TopicSnapshot } from './topic-index.js'
+import { readTopic } from './reader.js'
+import { watchTopics } from './watcher.js'
+
+/** 文件是正文来源；内存快照用于提示词与一致的目录/正文读取。 */
+export class Library {
+    readonly root: string
+    private readonly topics = new Map<string, TopicSnapshot>()
+    private readonly listeners = new Set<() => void>()
+    private queue: Promise<unknown> = Promise.resolve()
+    private stopWatching?: () => void
+    private closed = false
+
+    constructor(
+        root: string,
+        private readonly report: (error: Error) => void = () => {},
+    ) {
+        this.root = resolve(root)
+    }
+
+    async start() {
+        for (const { id, name } of await files.discoverTopics(this.root)) {
+            this.uniqueName(name)
+            this.topics.set(id, buildTopicSnapshot(id, name, []))
+            await this.rebuild(id).catch((error) => this.report(error))
+        }
+        this.stopWatching = watchTopics(
+            this.root,
+            (id) => {
+                if (!this.topics.has(id) || this.closed) return
+                void this.reindex(id).catch((error) => this.report(error))
+            },
+            this.report,
+        )
+    }
+
+    async close() {
+        this.closed = true
+        this.stopWatching?.()
+        await this.queue
+        this.listeners.clear()
+    }
+
+    subscribe(listener: () => void): () => void {
+        this.listeners.add(listener)
+        return () => {
+            this.listeners.delete(listener)
+        }
+    }
+
+    list(): Topic[] {
+        return [...this.topics.values()]
+            .map(({ parsed, indexDocument, ...topic }) => topic)
+            .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    }
+
+    private get(id: string): TopicSnapshot {
+        const topic = this.topics.get(id)
+        if (!topic) throw new Error('知识主题不存在，请刷新主题列表。')
+        return topic
+    }
+
+    private serial<T>(action: () => Promise<T>): Promise<T> {
+        if (this.closed) return Promise.reject(new Error('知识库已停止。'))
+        const next = this.queue.then(action)
+        this.queue = next.catch(() => {})
+        return next
+    }
+
+    private changed() {
+        for (const listener of this.listeners) listener()
+    }
+
+    async createTopic(name: string): Promise<string> {
+        return this.serial(async () => {
+            files.validateName(name)
+            this.uniqueName(name)
+            const id = randomUUID()
+            const folder = join(this.root, id)
+            await files.createTopic(folder, name)
+            this.topics.set(id, buildTopicSnapshot(id, name, []))
+            await this.rebuild(id)
+            return id
+        })
+    }
+
+    private uniqueName(name: string, except?: string) {
+        if ([...this.topics.values()].some((t) => t.id !== except && t.name.toLowerCase() === name.toLowerCase())) {
+            throw new Error('同名知识主题已存在。')
+        }
+    }
+
+    async renameTopic(id: string, name: string) {
+        return this.serial(async () => {
+            files.validateName(name)
+            this.uniqueName(name, id)
+            const topic = this.get(id)
+            await files.writeTopicName(join(this.root, id), name)
+            topic.name = name
+            await this.rebuild(id)
+        })
+    }
+
+    async deleteTopic(id: string) {
+        return this.serial(async () => {
+            this.get(id)
+            await files.deleteTopic(join(this.root, id))
+            this.topics.delete(id)
+            this.changed()
+        })
+    }
+
+    private mutate(id: string, action: () => Promise<void>) {
+        return this.serial(async () => {
+            this.get(id)
+            try {
+                await action()
+            } finally {
+                await this.rebuild(id)
+            }
+        })
+    }
+
+    mkdir(id: string, path: string) {
+        return this.mutate(id, () => files.mkdir(join(this.root, id), path))
+    }
+
+    upload(id: string, folder: string, documents: UploadFile[], overwrite = false) {
+        return this.mutate(id, () => files.upload(join(this.root, id), folder, documents, overwrite))
+    }
+
+    move(id: string, from: string, to: string) {
+        return this.mutate(id, () => files.move(join(this.root, id), from, to))
+    }
+
+    remove(id: string, path: string) {
+        return this.mutate(id, () => files.remove(join(this.root, id), path))
+    }
+
+    save(id: string, path: string, content: string, revision: string) {
+        return this.mutate(id, async () => {
+            const root = join(this.root, id)
+            const current = parseDocument(await files.readDocument(root, path))
+            if (current.revision !== revision) throw new Error('文档已发生变化，请重新打开后再编辑。')
+            await files.saveDocument(root, path, content)
+        })
+    }
+
+    reindex(id: string): Promise<void> {
+        return this.serial(() => this.rebuild(id))
+    }
+
+    private async rebuild(id: string) {
+        const topic = this.get(id)
+        try {
+            const root = join(this.root, id)
+            const snapshot = buildTopicSnapshot(id, topic.name, await files.scanTopic(root))
+            await files.writeIndex(root, snapshot.index)
+            this.topics.set(id, snapshot)
+        } catch (error) {
+            topic.error = error instanceof Error ? error.message : String(error)
+            throw error
+        } finally {
+            this.changed()
+        }
+    }
+
+    read(input: ReadInput): ReadResult {
+        return readTopic(this.get(input.topic), input)
+    }
+
+    document(id: string, path: string): DocumentContent {
+        const topic = this.get(id)
+        if (topic.error) throw new Error(topic.error)
+        const doc = topic.parsed.get(files.markdownPath(path))
+        if (!doc) throw new Error('文档不存在。')
+        return { content: doc.content, revision: doc.revision, headings: doc.headings }
+    }
+}

@@ -1,0 +1,288 @@
+.ll-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+}
+.ll-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+.ll-topics {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ll-label {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+.ll-topic {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    text-align: left;
+    border-radius: 10px;
+    min-width: 0;
+}
+.ll-topic:hover,
+.ll-file-row:hover {
+    background: color-mix(in oklab, var(--foreground) 4%, transparent);
+}
+.ll-topic.is-active {
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+}
+.ll-topic > span,
+.ll-file-open > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.ll-topic small,
+.ll-file-open small {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    margin-top: 4px;
+}
+.ll-sidebar-note {
+    padding: 18px 12px;
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--muted-foreground);
+}
+.ll-content {
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+}
+.ll-topic-header {
+    padding: 22px 24px 16px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+.ll-topic-header h2 {
+    font-size: 20px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.ll-topic-header p,
+.ll-muted {
+    font-size: 13px;
+    color: var(--muted-foreground);
+    line-height: 1.7;
+}
+.ll-topic-header p {
+    margin-top: 5px;
+}
+.ll-actions,
+.ll-toolbar,
+.ll-dialog-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.ll-toolbar {
+    padding: 0 24px 20px;
+    border-bottom: 1px solid var(--border);
+}
+.ll-breadcrumb {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 12px 24px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+}
+.ll-breadcrumb button:hover {
+    color: var(--foreground);
+}
+.ll-files {
+    padding: 0 12px 12px;
+}
+.ll-file-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 10px;
+    padding-right: 8px;
+}
+.ll-file-open {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 12px;
+    text-align: left;
+    flex: 1;
+    min-width: 0;
+}
+.ll-empty {
+    display: flex;
+    min-height: 300px;
+    padding: 40px 24px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 14px;
+    text-align: center;
+}
+.ll-empty > svg {
+    color: var(--muted-foreground);
+}
+.ll-empty h2,
+.ll-empty h3 {
+    font-size: 18px;
+    font-weight: 500;
+}
+.ll-empty p {
+    font-size: 13px;
+    color: var(--muted-foreground);
+}
+.ll-document,
+.ll-index {
+    padding: 0 24px 24px;
+}
+.ll-index {
+    padding-top: 20px;
+}
+.ll-index h3 {
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+.ll-index pre {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--muted);
+    border-radius: 10px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    line-height: 1.8;
+    max-height: 65vh;
+    overflow-y: auto;
+}
+.ll-document-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    gap: 8px;
+    font-size: 13px;
+}
+.ll-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 180px;
+    gap: 18px;
+}
+.ll-editor {
+    width: 100%;
+    height: 55vh;
+    min-height: 320px;
+    resize: vertical;
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+    line-height: 24px;
+    white-space: pre;
+    overflow-wrap: normal;
+}
+.ll-outline {
+    min-width: 0;
+    max-height: 55vh;
+    overflow: auto;
+}
+.ll-outline h3 {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    margin-bottom: 10px;
+}
+.ll-outline button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 7px 8px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    border-radius: 6px;
+}
+.ll-outline button:hover {
+    background: var(--muted);
+}
+.ll-outline button:disabled {
+    opacity: 0.5;
+}
+.ll-error {
+    margin: 12px 24px;
+    padding: 12px;
+    border-radius: 8px;
+    color: var(--destructive);
+    background: color-mix(in oklab, var(--destructive) 8%, transparent);
+    overflow-wrap: anywhere;
+}
+.ll-form-label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+.ll-dialog-actions {
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+.ll-upload-list {
+    max-height: 220px;
+    overflow-y: auto;
+    font-size: 13px;
+    line-height: 1.9;
+    overflow-wrap: anywhere;
+}
+.ll-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+@media (max-width: 900px) {
+    .ll-editor-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ll-outline {
+        max-height: 180px;
+        order: -1;
+    }
+}
+@media (max-width: 640px) {
+    .ll-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    .ll-topics {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    .ll-label {
+        width: 100%;
+    }
+    .ll-topic {
+        flex: 1 1 140px;
+    }
+    .ll-sidebar-note {
+        display: none;
+    }
+    .ll-topic-header,
+    .ll-toolbar,
+    .ll-breadcrumb,
+    .ll-document,
+    .ll-index {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+}
