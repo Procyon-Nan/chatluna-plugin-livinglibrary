@@ -15,7 +15,7 @@ export function buildTopicSnapshot(id: string, name: string, sources: SourceEntr
             if (node.kind === 'directory') return { ...node, children: visit(node.children) }
             const doc = parseDocument(node.content)
             parsed.set(node.path, doc)
-            return { name: node.name, path: node.path, kind: 'file', headings: doc.headings }
+            return { name: node.name, path: node.path, kind: 'file', headings: doc.headings, revision: doc.revision }
         })
     }
     const entries = visit(sources)

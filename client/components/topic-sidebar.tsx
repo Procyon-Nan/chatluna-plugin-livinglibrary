@@ -26,7 +26,7 @@ export function TopicSidebar({ topics, selected, busy, ready, onSelect }: Props)
                 >
                     <BookOpen size={17} />
                     <span>
-                        {item.name}
+                        {item.name ?? item.id}
                         <small>
                             {item.documents} 份文档{item.error ? ' · 索引异常' : ''}
                         </small>

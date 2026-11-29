@@ -12,6 +12,7 @@ export type ManagementRequest =
     | { kind: 'delete-topic'; topic: Topic }
     | { kind: 'delete-entry'; topic: Topic; entry: LibraryEntry }
     | { kind: 'discard'; proceed(): void }
+    | { kind: 'reload'; proceed(): Promise<void> }
 
 interface Props {
     request: ManagementRequest
@@ -47,13 +48,13 @@ function describe({ request, onCreated, onDeleted }: Props): Details {
                 title: '重命名主题',
                 description: '主题内的文档和目录将保留。',
                 label: '主题名称',
-                initialValue: request.topic.name,
+                initialValue: request.topic.name ?? '',
                 submit: (name) => callAction('livinglibrary.renameTopic', { topic: request.topic.id, name }),
             }
         case 'create-folder':
             return {
                 title: '新建目录',
-                description: `创建位置：${request.topic.name}/${request.folder}`,
+                description: `创建位置：${request.topic.name ?? request.topic.id}/${request.folder}`,
                 label: '目录名称，可用 / 创建多层目录',
                 submit: (name) =>
                     callAction('livinglibrary.mkdir', {
@@ -73,7 +74,7 @@ function describe({ request, onCreated, onDeleted }: Props): Details {
         case 'delete-topic':
             return {
                 title: '删除整个知识主题？',
-                description: `“${request.topic.name}”及其中全部目录和文档将被永久删除。`,
+                description: `“${request.topic.name ?? request.topic.id}”及其中全部目录和文档将被永久删除。`,
                 submit: async () => {
                     await callAction('livinglibrary.deleteTopic', { topic: request.topic.id })
                     onDeleted()
@@ -89,6 +90,12 @@ function describe({ request, onCreated, onDeleted }: Props): Details {
             return {
                 title: '放弃未保存的修改？',
                 description: '切换后，当前编辑内容将不会保存。',
+                submit: request.proceed,
+            }
+        case 'reload':
+            return {
+                title: '放弃草稿并重新加载？',
+                description: '成功读取最新正文后，将替换当前未保存的修改。',
                 submit: request.proceed,
             }
     }

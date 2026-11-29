@@ -4,7 +4,7 @@ import * as fs from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Library } from '../lib/knowledge/library.js'
-import { validatePath } from '../lib/knowledge/files.js'
+import { createTopic as createTopicFiles, validatePath } from '../lib/knowledge/files.js'
 import { catalogPrompt } from '../lib/integrations/bot.js'
 
 const tempRoot = fileURLToPath(new URL('../tmp/', import.meta.url))
@@ -148,4 +148,57 @@ test('外部编辑后自动更新索引，无需在模型请求中扫描文件',
     await updated.promise
     assert.match(library.read({ topic: id, reference: 'a.md#更新标题' }).content, /新正文/)
     assert.deepEqual(errors, [])
+})
+
+test('损坏或缺失元数据按主题隔离，修复后可以重建或重新命名', async (t) => {
+    const { library, root } = await fixture(t)
+    const healthy = await library.createTopic('正常主题')
+    await library.upload(healthy, '', [{ path: 'a.md', content: '# 正常正文' }])
+    const broken = []
+    for (const name of ['JSON 损坏', '名称无效', '元数据缺失']) broken.push(await library.createTopic(name))
+    await library.close()
+    await fs.writeFile(join(root, broken[0], '.topic.json'), '{broken')
+    await fs.writeFile(join(root, broken[1], '.topic.json'), '{"name":123}')
+    await fs.unlink(join(root, broken[2], '.topic.json'))
+    const errors = []
+    const restarted = new Library(root, (error) => errors.push(error))
+    await restarted.start()
+    t.after(() => restarted.close())
+    assert.match(restarted.read({ topic: healthy, reference: 'a.md' }).content, /正常正文/)
+    assert.equal(errors.length, 3)
+    for (const id of broken) {
+        const topic = restarted.list().find((topic) => topic.id === id)
+        assert.equal(topic.name, null)
+        assert.ok(topic.error.includes(id) && topic.error.includes('.topic.json'))
+        assert.throws(() => restarted.read({ topic: id, reference: '_index.md' }), /修复/)
+    }
+    assert.match(catalogPrompt(restarted.list()), /正常主题/)
+    assert.doesNotMatch(catalogPrompt(restarted.list()), /null|元数据缺失/)
+    await fs.writeFile(join(root, broken[1], '.topic.json'), '{"name":"正常主题"}')
+    await assert.rejects(restarted.reindex(broken[1]), /同名/)
+    assert.equal(restarted.list().find((topic) => topic.id === broken[1]).name, null)
+    await restarted.upload(healthy, '', [{ path: 'b.md', content: '正常主题继续可用' }])
+    assert.equal(restarted.list().find((topic) => topic.id === healthy).error, null)
+    await fs.writeFile(join(root, broken[0], '.topic.json'), '{"name":"已修复"}')
+    await restarted.reindex(broken[0])
+    assert.equal(restarted.list().find((topic) => topic.id === broken[0]).error, null)
+    await restarted.renameTopic(broken[1], '重新命名')
+    assert.equal(restarted.list().find((topic) => topic.id === broken[1]).name, '重新命名')
+    await restarted.deleteTopic(broken[2])
+    assert.equal(restarted.list().length, 3)
+})
+
+test('主题创建失败不遗留半成品目录，文档目录携带当前版本', async (t) => {
+    const { library, root } = await fixture(t)
+    const id = await library.createTopic('已存在')
+    await library.upload(id, '', [{ path: 'a.md', content: '# 初始' }])
+    await assert.rejects(createTopicFiles(join(root, id), '不能替换已有主题'))
+    assert.deepEqual((await fs.readdir(root)).sort(), [id])
+    assert.equal(JSON.parse(await fs.readFile(join(root, id, '.topic.json'), 'utf8')).name, '已存在')
+    const first = library.list()[0].entries[0].revision
+    assert.equal(first, library.document(id, 'a.md').revision)
+    await library.upload(id, '', [{ path: 'a.md', content: '# 覆盖更新' }], true)
+    const next = library.list()[0].entries[0].revision
+    assert.notEqual(first, next)
+    assert.equal(next, library.document(id, 'a.md').revision)
 })

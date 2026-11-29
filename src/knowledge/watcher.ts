@@ -9,7 +9,7 @@ export function watchTopics(root: string, changed: (id: string) => void, report:
         const parts = String(filename).split(/[\\/]/)
         const id = parts[0]!
         const leaf = parts.at(-1)!
-        if (leaf.startsWith('.') || leaf.toLowerCase() === INDEX_FILE) return
+        if ((leaf.startsWith('.') && leaf !== '.topic.json') || leaf.toLowerCase() === INDEX_FILE) return
         clearTimeout(timers.get(id))
         timers.set(
             id,

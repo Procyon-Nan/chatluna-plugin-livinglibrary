@@ -54,6 +54,7 @@ livinglibrary/
 ├── client/
 │   ├── index.ts                    # 页面注册
 │   ├── page.tsx                    # 页面组合、主题和路径导航
+│   ├── editor-drafts.ts            # 按主题和路径保存当前标签页草稿
 │   ├── components/
 │   │   ├── topic-sidebar.tsx       # 主题列表
 │   │   ├── file-browser.tsx        # 目录、面包屑与操作入口
@@ -66,7 +67,8 @@ livinglibrary/
 ├── tests/
 │   ├── markdown.test.mjs           # 标题解析与引用
 │   ├── library.test.mjs            # 管理、索引、读取与监听
-│   └── plugin.test.mjs             # 宿主接入与生命周期
+│   ├── plugin.test.mjs             # 宿主接入与生命周期
+│   └── browser/editor.smoke.mjs    # 路由草稿、版本刷新与故障恢复
 ├── scripts/                        # 开发、构建与清理脚本
 ├── doc/                            # 调查指南、调查结果与 v1 原文
 ├── .agent/note/                    # 工作流与设计决策
@@ -87,7 +89,7 @@ livinglibrary/
 - `knowledge/` 不导入 ChatLuna、Cordis 或前端模块；`integrations/` 调用知识库业务入口，负责宿主参数与权限。
 - `Library` 独占主题快照、写入队列和业务订阅通知。文件模块返回磁盘结果，监听模块报告主题变化，索引与读取模块不执行磁盘操作。
 - 前端对 `src/` 的引用限于 `shared/`；共享模块保持浏览器可用，内部缓存、文件句柄和宿主注册对象留在所属模块。
-- 页面拥有主题与路径导航，编辑 hook 拥有草稿和保存状态，上传组件拥有待上传文件，管理弹窗拥有输入值。
+- 页面拥有主题与路径导航，编辑 hook 管理正文加载与保存，`editor-drafts.ts` 按主题和路径维护跨路由草稿及 sessionStorage；上传组件拥有待上传文件，管理弹窗拥有输入值。
 - 模块优先使用普通函数；只有长期状态或资源生命周期需要独立所有者时才新增类。
 
 ## 文档索引

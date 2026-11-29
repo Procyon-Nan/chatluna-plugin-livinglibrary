@@ -13,11 +13,12 @@ export interface LibraryEntry {
     kind: 'directory' | 'file'
     children?: LibraryEntry[]
     headings?: Heading[]
+    revision?: string
 }
 
 export interface Topic {
     id: string
-    name: string
+    name: string | null
     entries: LibraryEntry[]
     documents: number
     index: string

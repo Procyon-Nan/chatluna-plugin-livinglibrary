@@ -109,7 +109,7 @@ export function UploadDialog({ topic, folder, busy, disabled, run, children }: P
                     <DialogHeader>
                         <DialogTitle>导入 {uploads.length} 份文档</DialogTitle>
                         <DialogDescription>
-                            保存到 {topic?.name}/{folder}，保留文件名与已有目录层级。
+                            保存到 {topic?.name ?? topic?.id}/{folder}，保留文件名与已有目录层级。
                         </DialogDescription>
                     </DialogHeader>
                     <ul className="ll-upload-list">

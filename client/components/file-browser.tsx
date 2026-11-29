@@ -95,7 +95,7 @@ export function FileBrowser({ topic, path, busy, onNavigate, onMove, onRemove, c
                     </Button>
                 )}
                 <button type="button" onClick={() => onNavigate('')} disabled={busy}>
-                    {topic.name}
+                    {topic.name ?? topic.id}
                 </button>
                 {path
                     .split('/')

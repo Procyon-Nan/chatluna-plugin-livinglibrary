@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Save } from 'lucide-react'
+import { Save, RefreshCw } from 'lucide-react'
 import { Button, Textarea } from '@chatluna/ui-kit'
 import type { Heading } from '../../src/shared/contracts.js'
 import type { DocumentEditorState } from '../hooks/use-document-editor.js'
@@ -8,9 +8,10 @@ interface Props {
     state: DocumentEditorState
     busy: boolean
     onSave(): Promise<void>
+    onReload(): void
 }
 
-export function DocumentEditor({ state, busy, onSave }: Props) {
+export function DocumentEditor({ state, busy, onSave, onReload }: Props) {
     const editorInput = React.useRef<HTMLTextAreaElement>(null)
     function jump(heading: Heading) {
         const area = editorInput.current
@@ -20,10 +21,13 @@ export function DocumentEditor({ state, busy, onSave }: Props) {
         area.scrollTop = Math.max(0, (heading.line - 3) * 24)
     }
 
-    if (state.error)
+    if (state.error && !state.document)
         return (
             <p className="ll-error" role="alert">
                 {state.error}
+                <Button variant="outline" disabled={busy} onClick={onReload}>
+                    重新加载
+                </Button>
             </p>
         )
     if (!state.document) return <p role="status">正在读取文档…</p>
@@ -31,11 +35,33 @@ export function DocumentEditor({ state, busy, onSave }: Props) {
         <div className="ll-document">
             <div className="ll-document-bar">
                 <span>Markdown 正文{state.dirty ? ' · 未保存' : ''}</span>
-                <Button disabled={busy || !state.dirty} onClick={() => void onSave()}>
+                <Button variant="outline" disabled={busy} onClick={onReload}>
+                    <RefreshCw />
+                    重新加载
+                </Button>
+                <Button disabled={busy || !state.dirty || state.conflict} onClick={() => void onSave()}>
                     <Save />
                     保存
                 </Button>
             </div>
+            {state.conflict && (
+                <p className="ll-error" role="alert">
+                    文档已在其他位置更新，当前草稿已保留。请复制需要保留的修改，再重新加载最新正文。
+                </p>
+            )}
+            {state.error && (
+                <p className="ll-error" role="alert">
+                    {state.error}
+                </p>
+            )}
+            {state.storageError && (
+                <p className="ll-error" role="alert">
+                    {state.storageError}
+                </p>
+            )}
+            {state.dirty && !state.storageError && (
+                <p className="ll-muted">草稿暂存在当前标签页，返回此文档可继续编辑。</p>
+            )}
             <div className="ll-editor-layout">
                 <div>
                     <Textarea

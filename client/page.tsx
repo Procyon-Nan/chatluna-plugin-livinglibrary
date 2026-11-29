@@ -22,7 +22,7 @@ export function LibraryPage() {
     const topic = topics.find((item) => item.id === selected) ?? topics[0]
     const entry = topic && path ? findEntry(topic.entries, path) : undefined
     const folder = entry?.kind === 'file' ? parentOf(path) : path
-    const editor = useDocumentEditor(topic?.id, entry?.kind === 'file' && !index ? path : undefined)
+    const editor = useDocumentEditor(topic?.id, entry?.kind === 'file' && !index ? path : undefined, entry?.revision)
 
     async function run(action: () => Promise<void>) {
         setBusy(true)
@@ -74,7 +74,7 @@ export function LibraryPage() {
             <>
                 <div className="ll-topic-header">
                     <div>
-                        <h2>{topic.name}</h2>
+                        <h2>{topic.name ?? topic.id}</h2>
                         <p>{topic.documents} 份文档 · 自动索引至二级标题</p>
                     </div>
                     <div className="ll-actions">
@@ -147,7 +147,15 @@ export function LibraryPage() {
                         onMove={(entry) => setRequest({ kind: 'move', topic, entry })}
                         onRemove={(entry) => setRequest({ kind: 'delete-entry', topic, entry })}
                     >
-                        <DocumentEditor state={editor} busy={busy} onSave={() => run(editor.save)} />
+                        <DocumentEditor
+                            state={editor}
+                            busy={busy}
+                            onSave={() => run(editor.save)}
+                            onReload={() => {
+                                if (editor.dirty) setRequest({ kind: 'reload', proceed: editor.reload })
+                                else void run(editor.reload)
+                            }}
+                        />
                     </FileBrowser>
                 )}
             </>

@@ -15,7 +15,7 @@ export function decodeReference(reference: string): { path: string; anchor?: str
 }
 
 export function readTopic(topic: TopicSnapshot, input: ReadInput): ReadResult {
-    if (topic.error) throw new Error(`主题索引需要修复：${topic.error}`)
+    if (topic.error || topic.name === null) throw new Error(`主题索引需要修复：${topic.error}`)
     const { path, anchor } = decodeReference(input.reference)
     if (path !== INDEX_FILE) markdownPath(path)
     const doc = path === INDEX_FILE ? topic.indexDocument : topic.parsed.get(path)

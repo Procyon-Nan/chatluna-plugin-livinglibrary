@@ -76,21 +76,39 @@ async function resolvePath(root: string, path: string, allowRoot = false): Promi
     return destination
 }
 
-export async function discoverTopics(root: string): Promise<{ id: string; name: string }[]> {
+export async function discoverTopics(root: string): Promise<string[]> {
     await fs.mkdir(root, { recursive: true })
     const topics = []
     for (const entry of await fs.readdir(root, { withFileTypes: true })) {
         if (!entry.isDirectory() || !/^[0-9a-f-]{36}$/.test(entry.name)) continue
-        const meta = JSON.parse(await fs.readFile(join(root, entry.name, '.topic.json'), 'utf8')) as { name: string }
-        validateName(meta.name)
-        topics.push({ id: entry.name, name: meta.name })
+        topics.push(entry.name)
     }
     return topics
 }
 
 export async function createTopic(root: string, name: string) {
-    await fs.mkdir(root)
-    await writeTopicName(root, name)
+    const staging = join(dirname(root), `.livinglibrary-topic-${randomUUID()}`)
+    await fs.mkdir(staging)
+    try {
+        await writeTopicName(staging, name)
+        await fs.rename(staging, root)
+    } finally {
+        await fs.rm(staging, { recursive: true, force: true })
+    }
+}
+
+export async function readTopicName(root: string): Promise<string> {
+    const metadata = join(root, '.topic.json')
+    try {
+        await resolvePath(root, '', true)
+        const value: unknown = JSON.parse(await fs.readFile(metadata, 'utf8'))
+        if (!value || typeof value !== 'object' || !('name' in value) || typeof value.name !== 'string') {
+            throw new Error('主题名称必须是字符串。')
+        }
+        return validateName(value.name)
+    } catch (error) {
+        throw new Error(`${metadata}：${error instanceof Error ? error.message : String(error)}`, { cause: error })
+    }
 }
 
 export async function writeTopicName(root: string, name: string) {

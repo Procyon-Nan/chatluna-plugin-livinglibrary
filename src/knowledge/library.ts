@@ -24,9 +24,17 @@ export class Library {
     }
 
     async start() {
-        for (const { id, name } of await files.discoverTopics(this.root)) {
-            this.uniqueName(name)
-            this.topics.set(id, buildTopicSnapshot(id, name, []))
+        for (const id of await files.discoverTopics(this.root)) {
+            this.topics.set(id, {
+                id,
+                name: null,
+                entries: [],
+                documents: 0,
+                index: '',
+                error: '主题尚未加载。',
+                parsed: new Map(),
+                indexDocument: parseDocument(''),
+            })
             await this.rebuild(id).catch((error) => this.report(error))
         }
         this.stopWatching = watchTopics(
@@ -56,7 +64,7 @@ export class Library {
     list(): Topic[] {
         return [...this.topics.values()]
             .map(({ parsed, indexDocument, ...topic }) => topic)
-            .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+            .sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id, 'zh-CN'))
     }
 
     private get(id: string): TopicSnapshot {
@@ -90,7 +98,7 @@ export class Library {
     }
 
     private uniqueName(name: string, except?: string) {
-        if ([...this.topics.values()].some((t) => t.id !== except && t.name.toLowerCase() === name.toLowerCase())) {
+        if ([...this.topics.values()].some((t) => t.id !== except && t.name?.toLowerCase() === name.toLowerCase())) {
             throw new Error('同名知识主题已存在。')
         }
     }
@@ -157,12 +165,17 @@ export class Library {
 
     private async rebuild(id: string) {
         const topic = this.get(id)
+        let name: string | null = null
         try {
             const root = join(this.root, id)
-            const snapshot = buildTopicSnapshot(id, topic.name, await files.scanTopic(root))
+            const candidate = await files.readTopicName(root)
+            this.uniqueName(candidate, id)
+            name = candidate
+            const snapshot = buildTopicSnapshot(id, name, await files.scanTopic(root))
             await files.writeIndex(root, snapshot.index)
             this.topics.set(id, snapshot)
         } catch (error) {
+            topic.name = name
             topic.error = error instanceof Error ? error.message : String(error)
             throw error
         } finally {
