@@ -62,6 +62,7 @@ livinglibrary/
 │   ├── capabilities.tsx            # 对话能力规则表单与目录提示词预览
 │   ├── editor-drafts.ts            # 按主题和路径保存当前标签页草稿
 │   ├── components/
+│   │   ├── page-outline.tsx        # 配置与指南共用的页内目录
 │   │   ├── topic-list.tsx          # 主题总览与搜索
 │   │   ├── topic-workspace.tsx     # 当前主题的文档与索引视图、主题操作菜单
 │   │   ├── file-tree.tsx           # 可展开的目录树与文件操作

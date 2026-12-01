@@ -12,6 +12,13 @@
 .ll-page > header {
     margin-block: 0;
     flex: none;
+    row-gap: calc(4 * var(--spacing));
+}
+.ll-page > header h1 {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-height);
+    overflow-wrap: anywhere;
 }
 .ll-layout {
     align-content: start;
@@ -52,7 +59,6 @@
 .ll-topic-row small { margin-inline-start: auto; white-space: nowrap; color: var(--muted-foreground); }
 .ll-topic-row svg { color: var(--muted-foreground); }
 .ll-workspace, .ll-reader, .ll-page [role="alert"] { min-width: 0; overflow-wrap: anywhere; }
-.ll-page header h1 { overflow-wrap: anywhere; }
 .ll-layout:has(.ll-workspace) { flex: 1; align-content: stretch; }
 .ll-workspace { display: flex; flex-direction: column; }
 .ll-split {

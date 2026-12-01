@@ -191,6 +191,8 @@ try {
                 return {
                     gutter: parseFloat(style.paddingLeft),
                     headingInset: heading.left - bounds.left,
+                    tabGap: element.querySelector('[role="tablist"]').getBoundingClientRect().top - heading.bottom,
+                    rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
                     overflow: element.scrollWidth - element.clientWidth,
                     bodyOverflow: document.documentElement.scrollWidth - innerWidth,
                     overflowY: style.overflowY,
@@ -199,6 +201,7 @@ try {
             })
             assert.ok(metrics.gutter >= 16, `${state}/${width}: 页面提供内边距`)
             assert.ok(metrics.headingInset >= 16, `${state}/${width}: 标题不贴边`)
+            assert.ok(Math.abs(metrics.tabGap - metrics.rem) < 1, `${state}/${width}: 标题行与分页栏间隔 1rem，实际 ${metrics.tabGap}px`)
             assert.ok(
                 metrics.overflow <= 1 && metrics.bodyOverflow <= 1,
                 `${state}/${width}: 无横向溢出 ${JSON.stringify(metrics)}`,
@@ -288,17 +291,19 @@ try {
             origin = bounds
             if (name === '知识主题') continue
             const panelBox = await panel.boundingBox()
-            const content = name === '插件配置' ? panel.locator('fieldset').first() : panel.locator('nav').locator('..')
-            const contentBox = await content.boundingBox()
-            const maxWidth = name === '插件配置' ? 768 : 1024
-            assert.equal(contentBox.width, Math.min(panelBox.width, maxWidth))
+            const nav = panel.getByRole('navigation', { name: '本页目录' })
+            const contentBox = await nav.locator('..').boundingBox()
+            assert.equal(contentBox.width, Math.min(panelBox.width, 1024))
             assert.ok(Math.abs((panelBox.width - contentBox.width) / 2 - (contentBox.x - panelBox.x)) < 1)
-            if (name === '插件使用指南') {
-                const nav = panel.getByRole('navigation', { name: '本页目录' })
-                const navBox = await nav.boundingBox()
-                const article = await panel.getByRole('article').boundingBox()
-                if (width === 1440) assert.ok(navBox.x >= article.x + article.width)
-                else assert.ok(navBox.y + navBox.height <= article.y)
+            const navBox = await nav.boundingBox()
+            const body = name === '插件配置' ? panel.getByRole('group', { name: '知识库存储' }) : panel.getByRole('article')
+            const bodyBox = await body.boundingBox()
+            if (width === 1440) assert.ok(navBox.x >= bodyBox.x + bodyBox.width)
+            else assert.ok(navBox.y + navBox.height <= bodyBox.y)
+            if (name === '插件配置') {
+                await nav.getByRole('button', { name: '知识库存储' }).click()
+                assert.equal(await page.evaluate(() => document.activeElement.id), 'livinglibrary-settings-storage')
+            } else {
                 await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-guide-${width}.png`) })
                 await nav.getByRole('button', { name: 'Bot 怎样查阅知识库' }).click()
                 assert.equal(await page.evaluate(() => document.activeElement.id), 'livinglibrary-guide-bot')

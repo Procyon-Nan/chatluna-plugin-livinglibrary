@@ -5,6 +5,9 @@ import { Alert, Button, ButtonLabel, Skeleton } from '@chatluna/ui-kit'
 import { toast, useAction, useDirtyGuard, useLive, useLocale } from '@chatluna/ui-client/client'
 import { deepEqual, SchemaForm, useFormValidation } from '@chatluna/ui-schema-form/client'
 import type { PluginDocument } from '@chatluna/runtime-ui'
+import { PageOutline } from './components/page-outline.js'
+
+const storageSection = { id: 'livinglibrary-settings-storage', title: '知识库存储' }
 
 interface SettingsProps {
     toolbar: HTMLDivElement | null
@@ -59,7 +62,7 @@ function InstanceForm({ id, toolbar }: SettingsProps & { id: string }) {
         if (draft && validation.attempt()) void save({ id, config: draft.values, revision: draft.base.revision })
     }
     return (
-        <section className="mx-auto w-full min-w-0 max-w-3xl">
+        <section className="mx-auto grid w-full max-w-5xl gap-y-6 pb-10 @3xl:grid-cols-[minmax(0,1fr)_11rem] @3xl:gap-x-12">
             {toolbar &&
                 createPortal(
                     <>
@@ -87,7 +90,19 @@ function InstanceForm({ id, toolbar }: SettingsProps & { id: string }) {
                     </>,
                     toolbar,
                 )}
-            <fieldset disabled={save.pending} className="mb-3 min-w-0">
+            <PageOutline items={[storageSection]} />
+            <fieldset
+                disabled={save.pending}
+                aria-labelledby={storageSection.id}
+                className="min-w-0 space-y-4 @3xl:col-start-1 @3xl:row-start-1"
+            >
+                <h2
+                    id={storageSection.id}
+                    tabIndex={-1}
+                    className="scroll-mt-[calc(var(--page-header-height)+1rem)] text-xl font-semibold tracking-tight"
+                >
+                    {storageSection.title}
+                </h2>
                 <SchemaForm
                     schema={runtime.data.schema}
                     formId={`plugin:${id}`}
