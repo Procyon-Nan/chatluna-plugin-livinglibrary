@@ -4,7 +4,6 @@ import { parseDocument } from './markdown.js'
 
 export interface TopicSnapshot extends Topic {
     parsed: Map<string, DocumentContent>
-    indexDocument: DocumentContent
 }
 
 /** 从一次文件扫描构建完整快照；由 Library 写入索引并发布。 */
@@ -19,20 +18,18 @@ export function buildTopicSnapshot(id: string, name: string, sources: SourceEntr
         })
     }
     const entries = visit(sources)
-    const index = renderIndex(name, entries, parsed)
     return {
         id,
         name,
         entries,
         documents: parsed.size,
-        index,
+        index: renderIndex(name, entries),
         error: null,
         parsed,
-        indexDocument: parseDocument(index),
     }
 }
 
-export function markdownLabel(text: string): string {
+function markdownLabel(text: string): string {
     return text.replace(/[\\`*_[\]<>]/g, '\\$&').replace(/[\r\n]/g, ' ')
 }
 
@@ -43,15 +40,8 @@ export function fileLink(path: string, anchor?: string): string {
     return `./${file}${anchor ? `#${anchor}` : ''}`
 }
 
-export function renderIndex(name: string, entries: LibraryEntry[], documents: Map<string, DocumentContent>): string {
-    const lines = [
-        `# ${markdownLabel(name)}`,
-        '',
-        '## 知识目录',
-        '',
-        '> 由 LivingLibrary 自动维护。链接相对于知识集根目录；读取工具接受文件路径及 #章节引用。',
-        '',
-    ]
+function renderIndex(name: string, entries: LibraryEntry[]): string {
+    const lines = [`# ${markdownLabel(name)}`, '']
     function visit(nodes: LibraryEntry[], depth: number) {
         for (const node of nodes) {
             const indent = '    '.repeat(depth)
@@ -60,10 +50,9 @@ export function renderIndex(name: string, entries: LibraryEntry[], documents: Ma
                 visit(node.children!, depth + 1)
                 continue
             }
-            const doc = documents.get(node.path)!
-            lines.push(`${indent}- [${markdownLabel(node.name)}](${fileLink(node.path)}) — 版本 \`${doc.revision}\``)
+            lines.push(`${indent}- [${markdownLabel(node.name)}](${fileLink(node.path)})`)
             let hasParent = false
-            for (const heading of doc.headings) {
+            for (const heading of node.headings ?? []) {
                 if (heading.level === 1) hasParent = true
                 const headingIndent = '    '.repeat(depth + 1 + (heading.level === 2 && hasParent ? 1 : 0))
                 lines.push(
@@ -73,6 +62,6 @@ export function renderIndex(name: string, entries: LibraryEntry[], documents: Ma
         }
     }
     visit(entries, 0)
-    if (entries.length === 0) lines.push('暂无知识文档。')
+    if (entries.length === 0) lines.push('No documents.')
     return lines.join('\n') + '\n'
 }

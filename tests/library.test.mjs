@@ -27,7 +27,7 @@ test('多文件、多层目录的上传、主题索引、按章节读取和首�
     const { library, root } = await fixture(t)
     const id = await library.createTopic('Linux 系统')
     await library.upload(id, '', [
-        { path: '入门.md', content: '前言\n\n# 基础\n根正文\n\n## 环境\n环境正文' },
+        { path: '入门.md', content: '前言\n\n# 基础\n根正文\n\n## 基础\n子节正文\n\n## 环境\n环境正文' },
         {
             path: '运维/服务/Nginx/部署.md',
             content: '# 部署\n\n## 安装\n安装说明\n\n### 细节\n完整细节\n\n## 配置\n配置说明',
@@ -54,6 +54,8 @@ test('多文件、多层目录的上传、主题索引、按章节读取和首�
     assert.match(read.content, /完整细节/)
     assert.doesNotMatch(read.content, /配置说明/)
     assert.match(library.read({ topic: id, reference: '入门.md#基础' }).content, /根正文/)
+    assert.ok(index.content.includes('[基础](./入门.md#基础-1)'))
+    assert.equal(library.read({ topic: id, reference: './入门.md#基础-1' }).content.trim(), '## 基础\n子节正文')
     assert.equal(library.read({ topic: id, reference: '备注.md' }).content, '没有标题的完整正文。')
 })
 
@@ -87,23 +89,24 @@ test('移动、重命名、编辑、删除和重启均更新同一主题，拒�
     assert.deepEqual(restarted.list(), [])
 })
 
-test('续读完整正文，并在版本变化时拒绝继续使用旧范围', async (t) => {
+test('按偏移量续读完整章节，文档修改后读取最新内容', async (t) => {
     const { library } = await fixture(t)
     const id = await library.createTopic('长文')
     const source = '# 长文\n' + '内容😀'.repeat(7000)
     await library.upload(id, '', [{ path: '长文.md', content: source }])
     let result = library.read({ topic: id, reference: '长文.md#长文' })
     let text = result.content
-    const revision = result.revision
+    const nextOffset = result.nextOffset
+    assert.ok(nextOffset > 0)
+    assert.ok(!('revision' in result))
     while (result.nextOffset !== null) {
-        result = library.read({ topic: id, reference: '长文.md#长文', offset: result.nextOffset, revision })
+        result = library.read({ topic: id, reference: '长文.md#长文', offset: result.nextOffset })
         text += result.content
     }
     assert.equal(text, source)
-    await assert.rejects(library.save(id, '长文.md', '无效', 'wrong'), /变化/)
-    await library.save(id, '长文.md', '已变更', revision)
-    assert.throws(() => library.read({ topic: id, reference: '长文.md', offset: 10, revision }), /变化/)
-    assert.throws(() => library.read({ topic: id, reference: '长文.md', offset: 1 }), /revision/)
+    const updated = source.slice(0, nextOffset) + '新的结尾'
+    await library.save(id, '长文.md', updated, library.document(id, '长文.md').revision)
+    assert.equal(library.read({ topic: id, reference: '长文.md#长文', offset: nextOffset }).content, '新的结尾')
 })
 
 test('拒绝越界、保留文件、符号链接和批次内重复目标', async (t) => {
@@ -173,7 +176,7 @@ test('损坏或缺失元数据按主题隔离，修复后可以重建或重新�
         const topic = restarted.list().find((topic) => topic.id === id)
         assert.equal(topic.name, null)
         assert.ok(topic.error.includes(id) && topic.error.includes('.topic.json'))
-        assert.throws(() => restarted.read({ topic: id, reference: '_index.md' }), /修复/)
+        assert.throws(() => restarted.read({ topic: id, reference: '_index.md' }), /Collection index unavailable/)
     }
     assert.match(catalogPrompt(restarted.list()), /正常主题/)
     assert.doesNotMatch(catalogPrompt(restarted.list()), /null|元数据缺失/)

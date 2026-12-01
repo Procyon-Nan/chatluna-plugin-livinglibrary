@@ -49,7 +49,7 @@ livinglibrary/
 │   │       ├── actions.ts          # WebUI 状态、动作与权限
 │   │       └── assets.ts           # 前端资源挂载与开发重载
 │   └── shared/
-│       ├── catalog.ts              # Bot 与规则预览共用的主题目录提示词
+│       ├── catalog.ts              # Bot 与插件配置预览共用的主题目录提示词
 │       ├── locales.d.ts            # 宿主前端的 YAML 语言文件类型
 │       ├── contracts.ts            # 公开数据结构
 │       ├── limits.ts               # 保留索引名称与上传限制
@@ -57,9 +57,9 @@ livinglibrary/
 ├── client/
 │   ├── index.ts                    # 页面注册
 │   ├── page.tsx                    # 页面组合、主题和路径导航
-│   ├── settings.tsx                # 宿主插件实例配置表单
+│   ├── settings.tsx                # 宿主插件实例配置表单与系统提示词预览
 │   ├── guide.tsx                   # 插件使用指南
-│   ├── capabilities.tsx            # 对话能力规则表单与目录提示词预览
+│   ├── capabilities.tsx            # 对话能力规则表单
 │   ├── editor-drafts.ts            # 按主题和路径保存当前标签页草稿
 │   ├── components/
 │   │   ├── page-outline.tsx        # 配置与指南共用的页内目录

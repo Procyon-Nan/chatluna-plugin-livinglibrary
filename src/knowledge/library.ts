@@ -34,7 +34,6 @@ export class Library {
                 index: '',
                 error: '知识集尚未加载。',
                 parsed: new Map(),
-                indexDocument: parseDocument(''),
             })
             await this.rebuild(id).catch((error) => this.report(error))
         }
@@ -64,12 +63,11 @@ export class Library {
 
     list(): Topic[] {
         return [...this.topics.values()]
-            .map(({ parsed, indexDocument, ...topic }) => topic)
+            .map(({ parsed, ...topic }) => topic)
             .sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id, 'zh-CN'))
     }
 
     findReadableTopic(ids: readonly string[] | undefined, reference?: string): string | undefined {
-        if (ids?.length === 0) return
         for (const topic of this.topics.values()) {
             if (reference !== undefined && topic.name !== reference) continue
             if (isReadableTopic(topic, ids)) return topic.id

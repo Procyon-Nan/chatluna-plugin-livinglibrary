@@ -22,8 +22,8 @@ const chapters = [
         title: 'Bot 怎样查阅知识库',
         body: (
             <>
-                在「对话设置 → 能力 → LivingLibrary」为目标会话开启「启用知识库功能」。默认可使用全部知识集。勾选「仅使用选定的知识集」后，选择此规则可用的知识集。Bot
-                会在系统提示词中看到知识集目录，自行决定是否调用 <code>living_library_read</code> 先读知识集索引，再读取文档或章节。开关下方可预览当前规则的目录提示。
+                在「对话设置 → 能力 → LivingLibrary」开启知识库功能，选择 Bot 可用的知识集。留空时全部可见，包括以后新增的知识集。Bot
+                会在系统提示词中看到知识集目录，自行决定是否调用 <code>living_library_read</code> 先读知识集索引，再读取文档或章节。在「插件配置」可预览全部可用知识集的系统提示词。
                 <Link className="mt-3 block w-fit underline" to="/routing?tab=capabilities">
                     打开对话能力设置
                 </Link>

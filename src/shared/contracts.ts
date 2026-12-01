@@ -28,7 +28,6 @@ export interface Topic {
 export interface ReadResult {
     topic: string
     reference: string
-    revision: string
     content: string
     offset: number
     nextOffset: number | null
@@ -39,7 +38,6 @@ export interface ReadInput {
     topic: string
     reference: string
     offset?: number | undefined
-    revision?: string | undefined
 }
 
 export interface UploadFile {

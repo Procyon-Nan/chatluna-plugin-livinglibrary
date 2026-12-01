@@ -26,8 +26,12 @@ import { Guide } from './guide.js'
 const tabs = { topics: '知识集', settings: '插件配置', guide: '插件使用指南' }
 
 export function LibraryPage() {
+    const pageRef = React.useRef<HTMLDivElement>(null)
     const [settingsToolbar, setSettingsToolbar] = React.useState<HTMLDivElement | null>(null)
     const [tab, setTab] = React.useState('topics')
+    React.useLayoutEffect(() => {
+        pageRef.current?.scrollTo({ top: 0, behavior: 'instant' })
+    }, [tab])
     const live = useLive('livinglibrary.topics')
     const topics = live.data ?? []
     const [location, setLocation] = React.useState({ topicId: '', path: '', index: false })
@@ -84,7 +88,7 @@ export function LibraryPage() {
         </Button>
     )
     return (
-        <Tabs className="ll-page" value={tab} onValueChange={setTab}>
+        <Tabs ref={pageRef} className="ll-page" value={tab} onValueChange={setTab}>
             <PageHeader title="LivingLibrary">
                 <div className="flex items-center justify-between gap-2">
                     <TabsList activateOnFocus aria-label="livinglibrary" className="min-w-0 justify-start overflow-x-auto">
@@ -140,7 +144,7 @@ export function LibraryPage() {
                 )}
             </TabsContent>
             <TabsContent value="settings" keepMounted className="ll-layout">
-                <Settings toolbar={settingsToolbar} />
+                <Settings toolbar={settingsToolbar} topics={live} />
             </TabsContent>
             <TabsContent value="guide" className="ll-layout">
                 <Guide />
