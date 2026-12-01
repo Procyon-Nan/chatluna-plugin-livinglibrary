@@ -27,6 +27,13 @@
     gap: 1rem;
     margin-top: 1.25rem;
 }
+.ll-layout[inert] { display: none; }
+@keyframes ll-panel-enter {
+    from { opacity: 0; transform: translateY(4px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .ll-layout:not([inert]) { animation: ll-panel-enter 160ms ease-out; }
+}
 .ll-document, .ll-index {
     display: grid;
     min-width: 0;
@@ -175,5 +182,4 @@
     .ll-reader { min-height: auto; border: 0; padding-inline-start: 0; }
 }
 
-.ll-layout[hidden] { display: none; }
 .ll-prompt { max-height: 24rem; overflow-y: auto; margin-top: .5rem; padding: 1rem; background: var(--muted); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
