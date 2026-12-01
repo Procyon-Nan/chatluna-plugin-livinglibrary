@@ -9,7 +9,9 @@ import { Context } from 'cordis'
 import { Library } from '../../lib/knowledge/library.js'
 import { Config } from '../../lib/index.js'
 import { schemaDocument } from '@chatluna/schema'
-import { catalogPrompt } from '../../lib/integrations/bot.js'
+import { catalogPrompt } from '../../lib/shared/catalog.js'
+import { Settings } from '../../lib/integrations/routing.js'
+import yaml from '@cordisjs/unyaml/vite'
 import { registerAPI } from '../../lib/integrations/webui/actions.js'
 
 // 使用真实页面、BrowserRouter、宿主脏状态接口和插件 API；测试传输只替换 WebSocket。
@@ -57,12 +59,27 @@ try {
         import ${sourcePath(join(host, 'dist', stylesheet))};
         import ${sourcePath(join(project, 'dist/client.css'))};
         window.hasUnsavedChanges = hasUnsavedChanges;
-        let route;
-        registerLibrary({ slots: { route(value) { route = value } } });
+        import { useFormValidation } from '@chatluna/ui-schema-form/client';
+        let route, Capabilities;
+        function Rules() {
+            const validation = useFormValidation();
+            const [rule, setRule] = React.useState('global');
+            const [saved, setSaved] = React.useState({ global: {}, team: {} });
+            const [draft, setDraft] = React.useState(saved[rule]);
+            const fallback = {enabled:false, ...(rule === 'team' && saved.global)};
+            return <><select aria-label="规则" value={rule} onChange={e=>{setRule(e.target.value);setDraft(saved[e.target.value])}}>
+                <option value="global">全局</option><option value="team">团队</option></select>
+                <section aria-label="LivingLibrary"><h2>LivingLibrary</h2><Capabilities ruleId={rule} locale="zh" schemaOf={()=>(${JSON.stringify(schemaDocument(Settings))})}
+                    validation={validation} valueOf={()=>draft} initialOf={()=>saved[rule]} inheritedOf={()=>fallback}
+                    inheritedSourcesOf={()=>({})} inheritedLabel="继承" onChange={(_,v)=>setDraft(v)} /></section>
+                <button onClick={()=>setSaved({...saved,[rule]:draft})}>保存规则</button>
+                <button onClick={()=>setDraft(saved[rule])}>放弃规则更改</button></>;
+        }
+        registerLibrary({ slots: { route(value) { route = value }, register(slot, entry, component) { if (slot === "routing.tab" && entry.id === "livinglibrary") Capabilities = component } } });
         const LibraryPage = React.lazy(async () => ({ default: await route.page() }));
         createRoot(document.getElementById('root')!).render(<BrowserRouter><div style={{display:'flex',height:'100dvh'}}>
             <nav className="test-host-nav" style={{width:180,flexShrink:0,padding:16,display:'grid',alignContent:'start',gap:16}}><NavLink to={route.path}>{route.title}</NavLink><NavLink to="/other">宿主其他页面</NavLink></nav>
-            <div style={{minWidth:0,flex:1}}><React.Suspense><Routes><Route path={route.path} element={<LibraryPage />} /><Route path="/other" element={<h1>其他页面</h1>} /></Routes></React.Suspense></div>
+            <div style={{minWidth:0,flex:1}}><React.Suspense><Routes><Route path={route.path} element={<LibraryPage />} /><Route path="/routing" element={<Rules />} /><Route path="/other" element={<h1>其他页面</h1>} /></Routes></React.Suspense></div>
         </div></BrowserRouter>);
     `,
     )
@@ -70,9 +87,7 @@ try {
         join(root, 'transport.tsx'),
         `
         import * as React from 'react';
-        export { ApiError } from ${sourcePath(join(host, 'client/api/client.ts'))};
-        export { useSchemaRevision } from ${sourcePath(join(host, 'client/components/schema.ts'))};
-        export { schemaOf } from ${sourcePath(join(host, 'client/plugins/schema.ts'))};
+        export * from ${sourcePath(join(host, 'client/index.ts'))};
         export const useLocale = () => ({ active: 'zh' });
         export function useAction(name, options) {
             const [pending, setPending] = React.useState(false);
@@ -117,6 +132,7 @@ try {
             },
         },
         plugins: [
+            yaml(),
             {
                 name: 'editor-api',
                 configurePreviewServer(server) {
@@ -128,12 +144,6 @@ try {
                             if (req.url === '/test/state/livinglibrary.settingsEntry') return res.end(JSON.stringify(instance))
                             if (req.url === '/test/state/plugins.runtime') return res.end(JSON.stringify({ schema: schemaDocument(Config) }))
                             if (req.url === '/test/state/plugins.document') return res.end(JSON.stringify(configDocument))
-                            if (req.url === '/test/state/livinglibrary.prompt') {
-                                const enabled = configDocument.values.injectSystemPrompt !== false
-                                const text = enabled ? catalogPrompt(library.list()) : ''
-                                const status = enabled ? (text ? 'active' : 'empty') : 'disabled'
-                                return res.end(JSON.stringify({ status, text }))
-                            }
                             let body = ''
                             for await (const part of req) body += part
                             const name = req.url.slice('/test/action/'.length)
@@ -260,14 +270,14 @@ try {
     const tab = (name) => page.getByRole('tab', { name, exact: true })
     await page.getByRole('heading', { name: 'livinglibrary', exact: true }).waitFor()
     const saveSettings = page.getByRole('button', { name: '保存更改' })
-    const injection = page.getByRole('switch', { name: '注入系统提示词', exact: true })
+    const directory = page.getByRole('textbox', { name: '知识库保存目录', exact: true })
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 })
         let origin
         for (const name of ['知识主题', '插件使用指南', '插件配置']) {
             await tab(name).click()
             const panel = page.getByRole('tabpanel', { name })
-            if (name === '插件配置') await injection.waitFor()
+            if (name === '插件配置') await directory.waitFor()
             const bounds = await panel.evaluate((element) => {
                 const rect = (node) => node.getBoundingClientRect()
                 const tabs = rect(document.querySelector('[role=tablist]'))
@@ -292,7 +302,7 @@ try {
                 await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-guide-${width}.png`) })
                 await nav.getByRole('button', { name: 'Bot 怎样查阅知识库' }).click()
                 assert.equal(await page.evaluate(() => document.activeElement.id), 'livinglibrary-guide-bot')
-                await panel.getByRole('button', { name: '打开插件配置' }).click()
+                assert.equal(await panel.getByRole('link', { name: '打开对话能力设置' }).getAttribute('href'), '/routing?tab=capabilities')
             }
         }
         const tabsBox = await page.getByRole('tablist').boundingBox()
@@ -304,25 +314,44 @@ try {
         await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-settings-${width}.png`) })
     }
     await page.setViewportSize({ width: 1440, height: 900 })
-    assert.equal(await tab('系统提示词').count(), 0)
-    await page.locator('.ll-prompt').waitFor()
-    assert.equal(await page.locator('.ll-prompt').textContent(), catalogPrompt(library.list()))
-    await injection.waitFor()
-    assert.equal(await injection.isChecked(), true)
-    await injection.click()
+    assert.equal(await page.getByRole('tabpanel', { name: '插件配置' }).getByRole('switch').count(), 0)
+    await directory.fill('data/temp')
     await page.getByRole('button', { name: '放弃更改' }).click()
-    assert.equal(await injection.isChecked(), true)
-    await injection.click()
+    assert.notEqual(await directory.inputValue(), 'data/temp')
+    await directory.fill('data/new')
     await page.evaluate(() => { window.testOffline = true })
-    await page.getByText('与宿主的连接已断开。', { exact: true }).waitFor()
+    await page.waitForFunction(() => document.querySelector('button[title="保存更改"]').disabled)
     assert.equal(await saveSettings.isDisabled(), true)
     await page.evaluate(() => { window.testOffline = false })
-    await page.locator('.ll-prompt').waitFor()
-    assert.equal(await injection.isChecked(), false)
+    await page.waitForFunction(() => !document.querySelector('button[title="保存更改"]').disabled)
+    assert.equal(await directory.inputValue(), 'data/new')
     await saveSettings.click()
     await page.waitForFunction(() => window.lastToast === '插件配置已保存。')
-    assert.equal(configDocument.values.injectSystemPrompt, false)
-    await page.getByText('系统提示词注入已关闭', { exact: false }).waitFor()
+    assert.equal(configDocument.values.dataDirectory, 'data/new')
+    await tab('插件使用指南').click()
+    await page.getByRole('link', { name: '打开对话能力设置' }).click()
+    const read = page.getByRole('switch', { name: '启用知识库功能', exact: true })
+    await read.waitFor()
+    assert.equal(await page.getByRole('switch').count(), 1)
+    const region = page.getByRole('region', { name: 'LivingLibrary', exact: true })
+    assert.equal(await region.getByText('LivingLibrary', { exact: true }).count(), 1)
+    await page.getByText('此规则已关闭知识库功能。').waitFor()
+    await read.click()
+    await page.locator('.ll-prompt').waitFor()
+    assert.equal(await page.locator('.ll-prompt').textContent(), catalogPrompt(library.list()))
+    await page.getByText('保存规则', { exact: true }).click()
+    await page.getByLabel('规则', { exact: true }).selectOption('team')
+    await read.click()
+    await page.getByText('此规则已关闭知识库功能。').waitFor()
+    await page.getByText('放弃规则更改').click()
+    await page.locator('.ll-prompt').waitFor()
+    await read.click()
+    await page.getByText('保存规则', { exact: true }).click()
+    await page.getByLabel('规则', { exact: true }).selectOption('global')
+    await page.locator('.ll-prompt').waitFor()
+    await page.getByLabel('规则', { exact: true }).selectOption('team')
+    await page.getByText('此规则已关闭知识库功能。').waitFor()
+    await page.getByRole('link', { name: 'LivingLibrary', exact: true }).click()
     await tab('知识主题').click()
     const search = page.getByRole('searchbox', { name: '查找主题' })
     await search.fill('运维')

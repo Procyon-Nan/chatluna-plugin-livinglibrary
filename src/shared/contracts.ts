@@ -38,8 +38,8 @@ export interface ReadResult {
 export interface ReadInput {
     topic: string
     reference: string
-    offset?: number
-    revision?: string
+    offset?: number | undefined
+    revision?: string | undefined
 }
 
 export interface UploadFile {

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Library } from '../lib/knowledge/library.js'
 import { createTopic as createTopicFiles, validatePath } from '../lib/knowledge/files.js'
-import { catalogPrompt } from '../lib/integrations/bot.js'
+import { catalogPrompt } from '../lib/shared/catalog.js'
 
 const tempRoot = fileURLToPath(new URL('../tmp/', import.meta.url))
 

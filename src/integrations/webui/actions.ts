@@ -1,15 +1,8 @@
 import type { Context } from 'cordis'
 import { Schema } from '@chatluna/schema'
 import { requireActionLevel, type ActionContext } from '@chatluna/ui-server'
-import type { PromptPreview } from '../../shared/webui.js'
 import type { Library } from '../../knowledge/library.js'
 import { MAX_UPLOAD_FILES } from '../../shared/limits.js'
-
-export function registerPromptPreview(ctx: Context, library: Library, preview: () => PromptPreview) {
-    const ui = ctx.chatluna_webui
-    ui.state('livinglibrary.prompt', { get: () => preview(), refreshOn: ['chatluna/tool-change'] })
-    ctx.effect(() => library.subscribe(() => ui.refresh('livinglibrary.prompt')))
-}
 
 export function registerAPI(ctx: Context, library: Library, entryId: string | null) {
     const ui = ctx.chatluna_webui

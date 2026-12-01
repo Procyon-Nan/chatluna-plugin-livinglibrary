@@ -1,0 +1,24 @@
+import type { Context } from 'cordis'
+import type {} from '@chatluna/routing'
+import { Schema, type InferOutput } from '@chatluna/schema'
+
+export const Settings = Schema.object({
+    enabled: Schema.boolean()
+        .default(false)
+        .label('启用知识库功能')
+        .description('允许此会话的 Bot 读取知识库，并在系统提示词中自动列出主题及其根目录条目。'),
+}).label('LivingLibrary')
+
+declare module '@chatluna/routing' {
+    interface RuleValueMap {
+        livinglibrary: InferOutput<typeof Settings>
+    }
+}
+
+export function registerSettings(ctx: Context) {
+    ctx.routing.define('livinglibrary', {
+        schema: Settings,
+        ui: { tab: 'rules.capabilities', order: 33 },
+        version: 2,
+    })
+}

@@ -145,7 +145,7 @@ export function LibraryPage() {
                 <Settings toolbar={settingsToolbar} />
             </TabsContent>
             <TabsContent value="guide" className="ll-layout">
-                <Guide openSettings={() => setTab('settings')} />
+                <Guide />
             </TabsContent>
             {request && (
                 <ManagementDialogs

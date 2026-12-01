@@ -1,18 +1,13 @@
 import type {} from '@chatluna/ui-client/client'
+import type { RuntimeActions, RuntimeStates } from '@chatluna/runtime-ui'
 import type { Topic, DocumentContent, UploadFile } from './contracts.js'
 
-export interface PromptPreview {
-    status: 'active' | 'disabled' | 'unavailable' | 'empty'
-    text: string
-}
-
 declare module '@chatluna/ui-client/client' {
-    interface States {
+    interface States extends Pick<RuntimeStates, 'plugins.runtime' | 'plugins.document'> {
         'livinglibrary.topics': Topic[]
         'livinglibrary.settingsEntry': string | null
-        'livinglibrary.prompt': PromptPreview
     }
-    interface Actions {
+    interface Actions extends Pick<RuntimeActions, 'plugins.save'> {
         'livinglibrary.createTopic'(input: { name: string }): { id: string }
         'livinglibrary.renameTopic'(input: { topic: string; name: string }): void
         'livinglibrary.deleteTopic'(input: { topic: string }): void

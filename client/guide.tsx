@@ -1,4 +1,4 @@
-import { Button } from '@chatluna/ui-kit'
+import { Link } from 'react-router'
 
 const chapters = [
     {
@@ -21,14 +21,17 @@ const chapters = [
         title: 'Bot 怎样查阅知识库',
         body: (
             <>
-                所有 Bot 共用知识主题。默认情况下，Bot 会在系统提示词中看到主题名称和根目录的文件、目录名。Bot
-                自行决定是否调用 <code>living_library_read</code>，先读取主题索引，再按需读取文档或章节。
+                在「对话设置 → 能力 → LivingLibrary」为目标会话开启「启用知识库功能」。所有获准读取的 Bot 共用知识主题。Bot
+                会在系统提示词中看到主题目录，自行决定是否调用 <code>living_library_read</code> 先读主题索引，再读取文档或章节。开关下方可预览当前规则的目录提示。
+                <Link className="mt-3 block w-fit underline" to="/routing?tab=capabilities">
+                    打开对话能力设置
+                </Link>
             </>
         ),
     },
 ]
 
-export function Guide({ openSettings }: { openSettings(): void }) {
+export function Guide() {
     function goToChapter(id: string) {
         const heading = document.getElementById(`livinglibrary-guide-${id}`)
         heading?.focus({ preventScroll: true })
@@ -74,17 +77,6 @@ export function Guide({ openSettings }: { openSettings(): void }) {
                                 {title}
                             </h3>
                             <p className="mt-5 leading-7">{body}</p>
-                            {id === 'bot' && (
-                                <>
-                                    <p className="mt-2 leading-7">
-                                        在「插件配置」的「注入系统提示词」开关下方可查看当前生效的原文。关闭并保存后，Bot
-                                        仍可调用读取工具。
-                                    </p>
-                                    <Button variant="outline" className="mt-3" onClick={openSettings}>
-                                        打开插件配置
-                                    </Button>
-                                </>
-                            )}
                         </section>
                     ))}
                 </article>

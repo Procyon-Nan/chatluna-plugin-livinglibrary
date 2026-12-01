@@ -1,11 +1,10 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { SaveIcon, Undo2Icon } from 'lucide-react'
-import { PromptPanel } from './prompt-preview.js'
 import { Alert, Button, ButtonLabel, Skeleton } from '@chatluna/ui-kit'
 import { toast, useAction, useDirtyGuard, useLive, useLocale } from '@chatluna/ui-client/client'
 import { deepEqual, SchemaForm, useFormValidation } from '@chatluna/ui-schema-form/client'
-import type { PluginDocument } from '@chatluna/runtime-webui'
+import type { PluginDocument } from '@chatluna/runtime-ui'
 
 interface SettingsProps {
     toolbar: HTMLDivElement | null
@@ -99,7 +98,6 @@ function InstanceForm({ id, toolbar }: SettingsProps & { id: string }) {
                     onChange={change}
                 />
             </fieldset>
-            <PromptPanel />
         </section>
     )
 }

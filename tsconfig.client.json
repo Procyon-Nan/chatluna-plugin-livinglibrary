@@ -5,5 +5,5 @@
         "allowImportingTsExtensions": true,
         "types": ["vite/client"]
     },
-    "include": ["client"]
+    "include": ["client", "src/shared/locales.d.ts"]
 }
