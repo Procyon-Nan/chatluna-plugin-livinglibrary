@@ -8,8 +8,8 @@ export function TopicList({ topics, onOpen }: { topics: Topic[]; onOpen(id: stri
     const search = query.trim().toLowerCase()
     const matches = topics.filter((topic) => (topic.name ?? topic.id).toLowerCase().includes(search))
     return (
-        <section aria-label="知识主题">
-            <SearchBox value={query} onChange={setQuery} placeholder="查找主题" clearLabel="清除搜索" />
+        <section aria-label="知识集">
+            <SearchBox value={query} onChange={setQuery} placeholder="查找知识集" clearLabel="清除搜索" />
             <ul className="ll-topics">
                 {matches.map((topic) => (
                     <li key={topic.id}>
@@ -22,7 +22,7 @@ export function TopicList({ topics, onOpen }: { topics: Topic[]; onOpen(id: stri
                     </li>
                 ))}
             </ul>
-            {!matches.length && <EmptyState title="没有匹配的主题" />}
+            {!matches.length && <EmptyState title="没有匹配的知识集" />}
         </section>
     )
 }

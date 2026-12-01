@@ -1,6 +1,6 @@
 # 更新日志
 
-## 2026-12-01 version:0.0.1
+## 2026-12-02 version:0.0.1
 
 - pending: 初始化 ChatLuna v2 插件入口、包配置和 TypeScript 构建脚本。
 - pending: 沿用 LivingDiary 的协作规范与前端监听、构建、清理、测试和发布流程，接入 WebUI 客户端入口。
@@ -28,3 +28,4 @@
 - pending: WebUI 分页栏与 LivingDiary 对齐，窄屏标签可横向滚动，方向键可直接切页，配置操作固定在分页行右侧。
 - pending: WebUI 页签内容切换时沿用 LivingMemory 的淡入上移动画，尊重系统的减少动态效果设置。
 - pending: 将知识库页面左上角标题改为 LivingLibrary。
+- pending: 对话设置可限定 Bot 可查阅的知识集。选择器、系统提示词和读取工具统一排除索引异常的知识集，范围外的读取与知识集不存在返回相同提示。管理界面、指南和工具说明统一使用「知识集」。

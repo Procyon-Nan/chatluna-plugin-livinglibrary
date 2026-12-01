@@ -49,7 +49,7 @@ export function renderIndex(name: string, entries: LibraryEntry[], documents: Ma
         '',
         '## 知识目录',
         '',
-        '> 由 LivingLibrary 自动维护。链接相对于主题根目录；读取工具接受文件路径及 #章节引用。',
+        '> 由 LivingLibrary 自动维护。链接相对于知识集根目录；读取工具接受文件路径及 #章节引用。',
         '',
     ]
     function visit(nodes: LibraryEntry[], depth: number) {

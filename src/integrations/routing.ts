@@ -6,7 +6,12 @@ export const Settings = Schema.object({
     enabled: Schema.boolean()
         .default(false)
         .label('启用知识库功能')
-        .description('允许此会话的 Bot 读取知识库，并在系统提示词中自动列出主题及其根目录条目。'),
+        .description('允许此会话的 Bot 读取知识库，并在系统提示词中列出可用知识集及其根目录条目。'),
+    restrictTopics: Schema.boolean()
+        .default(false)
+        .label('仅使用选定的知识集')
+        .description('关闭时可使用全部知识集，包括以后新建的知识集。'),
+    topicIds: Schema.array(Schema.string()).default([]).label('可用知识集'),
 }).label('LivingLibrary')
 
 declare module '@chatluna/routing' {

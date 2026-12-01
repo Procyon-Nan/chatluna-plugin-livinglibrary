@@ -66,7 +66,7 @@ export function UploadDialog({ topic, busy, run, children }: Props) {
         )
         await callAction('livinglibrary.upload', { topic: topic.id, folder, files, overwrite })
         setUploads([])
-        toast.success(`已导入 ${files.length} 份文档，主题索引已更新。`)
+        toast.success(`已导入 ${files.length} 份文档，知识集索引已更新。`)
     }
 
     function selectFiles(event: React.ChangeEvent<HTMLInputElement>) {

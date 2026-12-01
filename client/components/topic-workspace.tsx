@@ -63,8 +63,8 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
             )
         if (path) return <EmptyState title="这个位置已移动或删除" hint="从目录树中选择其他文档。" />
         if (!topic.documents)
-            return <EmptyState title="主题中还没有文档" hint="上传 Markdown 文档或目录后，即可在这里阅读。" />
-        return <EmptyState title="选择文档以阅读" hint="从目录树打开文件，或查看主题索引。" />
+            return <EmptyState title="知识集中还没有文档" hint="上传 Markdown 文档或目录后，即可在这里阅读。" />
+        return <EmptyState title="选择文档以阅读" hint="从目录树打开文件，或查看知识集索引。" />
     }
 
     return (
@@ -112,7 +112,7 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
                                                     variant="ghost"
                                                     size="icon-sm"
                                                     disabled={busy}
-                                                    aria-label="主题操作"
+                                                    aria-label="知识集操作"
                                                 />
                                             }
                                         >
@@ -121,7 +121,7 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
                                         <DropdownMenuContent align="start">
                                             <DropdownMenuItem onClick={() => manage({ kind: 'rename-topic', topic })}>
                                                 <Pencil />
-                                                重命名主题
+                                                重命名知识集
                                             </DropdownMenuItem>
                                             <DropdownMenuItem onClick={() => void run(reindex)}>
                                                 <RefreshCw />
@@ -133,13 +133,13 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
                                                 onClick={() => manage({ kind: 'delete-topic', topic })}
                                             >
                                                 <Trash2 />
-                                                删除主题
+                                                删除知识集
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>
                                 {buttons}
-                                <nav className="ll-tree-nav" aria-label="主题文件">
+                                <nav className="ll-tree-nav" aria-label="知识集文件">
                                     <Button
                                         variant={index ? 'secondary' : 'ghost'}
                                         size="sm"
@@ -149,7 +149,7 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
                                         onClick={() => open('', true)}
                                     >
                                         <ListTree />
-                                        主题索引
+                                        知识集索引
                                     </Button>
                                     <FileTree
                                         topic={topic}

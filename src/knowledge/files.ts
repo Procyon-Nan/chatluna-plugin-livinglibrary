@@ -63,7 +63,7 @@ async function resolvePath(root: string, path: string, allowRoot = false): Promi
     validatePath(path, allowRoot)
     const destination = resolve(root, path)
     const rel = relative(root, destination)
-    if (rel.startsWith(`..${sep}`) || rel === '..') throw new Error('路径超出知识主题。')
+    if (rel.startsWith(`..${sep}`) || rel === '..') throw new Error('路径超出知识集。')
     let current = root
     for (const part of ['', ...path.split('/').filter(Boolean)]) {
         current = join(current, part)
@@ -103,7 +103,7 @@ export async function readTopicName(root: string): Promise<string> {
         await resolvePath(root, '', true)
         const value: unknown = JSON.parse(await fs.readFile(metadata, 'utf8'))
         if (!value || typeof value !== 'object' || !('name' in value) || typeof value.name !== 'string') {
-            throw new Error('主题名称必须是字符串。')
+            throw new Error('知识集名称必须是字符串。')
         }
         return validateName(value.name)
     } catch (error) {

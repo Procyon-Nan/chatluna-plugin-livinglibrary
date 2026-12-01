@@ -6,6 +6,7 @@ import { parseDocument } from './markdown.js'
 import { buildTopicSnapshot, type TopicSnapshot } from './topic-index.js'
 import { readTopic } from './reader.js'
 import { watchTopics } from './watcher.js'
+import { isReadableTopic } from '../shared/catalog.js'
 
 /** 文件是正文来源；内存快照用于提示词与一致的目录/正文读取。 */
 export class Library {
@@ -31,7 +32,7 @@ export class Library {
                 entries: [],
                 documents: 0,
                 index: '',
-                error: '主题尚未加载。',
+                error: '知识集尚未加载。',
                 parsed: new Map(),
                 indexDocument: parseDocument(''),
             })
@@ -67,9 +68,19 @@ export class Library {
             .sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id, 'zh-CN'))
     }
 
+    findReadableTopic(ids: readonly string[] | undefined, reference?: string): string | undefined {
+        if (ids?.length === 0) return
+        for (const topic of this.topics.values()) {
+            if (reference !== undefined && topic.name !== reference) continue
+            if (isReadableTopic(topic, ids)) return topic.id
+        }
+        const byId = reference === undefined ? undefined : this.topics.get(reference)
+        if (byId && isReadableTopic(byId, ids)) return byId.id
+    }
+
     private get(id: string): TopicSnapshot {
         const topic = this.topics.get(id)
-        if (!topic) throw new Error('知识主题不存在，请刷新主题列表。')
+        if (!topic) throw new Error('知识集不存在，请刷新知识集列表。')
         return topic
     }
 
@@ -99,7 +110,7 @@ export class Library {
 
     private uniqueName(name: string, except?: string) {
         if ([...this.topics.values()].some((t) => t.id !== except && t.name?.toLowerCase() === name.toLowerCase())) {
-            throw new Error('同名知识主题已存在。')
+            throw new Error('同名知识集已存在。')
         }
     }
 

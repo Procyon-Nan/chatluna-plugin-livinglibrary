@@ -9,15 +9,21 @@ import { agentRoutingSubject } from '@chatluna/routing'
 
 export function registerKnowledge(ctx: Context, library: Library) {
     const toolName = 'living_library_read'
-    const settingsOf = (agent?: object) => ctx.routing.get(agentRoutingSubject(agent) ?? {}, 'livinglibrary')
-    ctx.tools.filter({ accepts: (name, agent) => name !== toolName || settingsOf(agent).enabled })
+    function topicIdsFor(agent?: object) {
+        const settings = ctx.routing.get(agentRoutingSubject(agent) ?? {}, 'livinglibrary')
+        if (!settings.enabled) return []
+        return settings.restrictTopics ? settings.topicIds : undefined
+    }
+    ctx.tools.filter({
+        accepts: (name, agent) => name !== toolName || library.findReadableTopic(topicIdsFor(agent)) !== undefined,
+    })
     ctx.tools.define(
         defineTool<ReadInput>({
             name: toolName,
             description:
-                '读取知识库主题的索引、Markdown 文档或章节。首次查询主题时先读取 _index.md，随后使用索引中的文件或章节链接。所有 Bot 共用知识主题。',
+                '读取知识集的索引、Markdown 文档或章节。首次查询知识集时先读取 _index.md，随后使用索引中的文件或章节链接。',
             args: Schema.args({
-                topic: Schema.string().required().description('知识主题名称。'),
+                topic: Schema.string().required().description('知识集名称。'),
                 reference: Schema.string()
                     .required()
                     .description('首次查询传 _index.md；之后传索引中的相对路径，可带 #章节锚点。'),
@@ -27,10 +33,10 @@ export function registerKnowledge(ctx: Context, library: Library) {
                     .description('章节读取传索引中的文件版本；续读传上次返回的 revision。版本变化时重新读索引。'),
             }),
             traits: { effect: 'read', parallel: true },
-            run(input) {
-                const topic = library.list().find((topic) => topic.name === input.topic || topic.id === input.topic)
-                if (!topic) throw new Error('知识主题不存在。')
-                return library.read({ ...input, topic: topic.id })
+            run(input, call) {
+                const topic = library.findReadableTopic(topicIdsFor(call.agent), input.topic)
+                if (!topic) throw new Error('知识集不存在。')
+                return library.read({ ...input, topic })
             },
         }),
     )
@@ -42,7 +48,7 @@ export function registerKnowledge(ctx: Context, library: Library) {
         content: ({ owner }) => {
             const visible = ctx.tools.list(owner).some((tool) => tool.name === toolName)
             if (!visible || ctx.tools.unavailable(owner).has(toolName)) return ''
-            return catalogPrompt(library.list())
+            return catalogPrompt(library.list(), topicIdsFor(owner))
         },
     })
 }

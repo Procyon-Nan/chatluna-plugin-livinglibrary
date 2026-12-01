@@ -47,9 +47,9 @@ function describe({ request, onCreated, onDeleted, onEntryChanged }: Props): Det
     switch (request.kind) {
         case 'create-topic':
             return {
-                title: '新建知识主题',
+                title: '新建知识集',
                 description: '按领域组织资料，例如 Linux 系统、公司制度。',
-                label: '主题名称',
+                label: '知识集名称',
                 submit: async (name) => {
                     const result = await callAction('livinglibrary.createTopic', { name })
                     onCreated(result.id)
@@ -57,9 +57,9 @@ function describe({ request, onCreated, onDeleted, onEntryChanged }: Props): Det
             }
         case 'rename-topic':
             return {
-                title: '重命名主题',
-                description: '主题内的文档和目录将保留。',
-                label: '主题名称',
+                title: '重命名知识集',
+                description: '知识集内的文档和目录将保留。',
+                label: '知识集名称',
                 initialValue: request.topic.name ?? '',
                 submit: (name) => callAction('livinglibrary.renameTopic', { topic: request.topic.id, name }),
             }
@@ -78,7 +78,7 @@ function describe({ request, onCreated, onDeleted, onEntryChanged }: Props): Det
         case 'move':
             return {
                 title: '移动或重命名',
-                description: '填写相对于主题根目录的新路径。目录中的文档会一并移动。',
+                description: '填写相对于知识集根目录的新路径。目录中的文档会一并移动。',
                 label: '目标路径',
                 initialValue: request.entry.path,
                 submit: async (to) => {
@@ -88,7 +88,7 @@ function describe({ request, onCreated, onDeleted, onEntryChanged }: Props): Det
             }
         case 'delete-topic':
             return {
-                title: '删除整个知识主题？',
+                title: '删除整个知识集？',
                 description: `“${request.topic.name ?? request.topic.id}”及其中全部目录和文档将被永久删除。`,
                 submit: async () => {
                     await callAction('livinglibrary.deleteTopic', { topic: request.topic.id })

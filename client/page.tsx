@@ -23,7 +23,7 @@ import { useDocumentEditor } from './hooks/use-document-editor.js'
 import { Settings } from './settings.js'
 import { Guide } from './guide.js'
 
-const tabs = { topics: '知识主题', settings: '插件配置', guide: '插件使用指南' }
+const tabs = { topics: '知识集', settings: '插件配置', guide: '插件使用指南' }
 
 export function LibraryPage() {
     const [settingsToolbar, setSettingsToolbar] = React.useState<HTMLDivElement | null>(null)
@@ -75,12 +75,12 @@ export function LibraryPage() {
 
     const ready = live.status === 'ready'
     let error = live.error
-    if (live.status === 'missing') error = '知识主题数据源尚未注册。'
+    if (live.status === 'missing') error = '知识集数据源尚未注册。'
     if (live.status === 'offline') error = '连接已断开，恢复连接后将更新内容。'
     const createButton = (
         <Button onClick={() => setRequest({ kind: 'create-topic' })} disabled={busy || !ready}>
             <Plus />
-            新建主题
+            新建知识集
         </Button>
     )
     return (
@@ -98,7 +98,7 @@ export function LibraryPage() {
                     {tab === 'topics' && topic && (
                         <Button variant="outline" onClick={() => navigate('')} disabled={busy}>
                             <ArrowLeft />
-                            全部主题
+                            全部知识集
                         </Button>
                     )}
                     {tab === 'topics' && !topic && topics.length > 0 && createButton}
@@ -112,14 +112,14 @@ export function LibraryPage() {
                     </Alert>
                 )}
                 {!topic && live.status === 'loading' && (
-                    <div role="status" aria-label="正在加载知识主题">
+                    <div role="status" aria-label="正在加载知识集">
                         <Skeleton className="h-24 w-full" />
                     </div>
                 )}
                 {!topics.length && ready && !error && (
                     <EmptyState
-                        title="尚未创建知识主题"
-                        hint="先创建一个主题，例如「Linux 系统」，再上传相关文档。目录与章节会自动编入索引。"
+                        title="尚未创建知识集"
+                        hint="先创建一个知识集，例如「Linux 系统」，再上传相关文档。目录与章节会自动编入索引。"
                         actions={createButton}
                     />
                 )}
