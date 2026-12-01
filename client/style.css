@@ -175,12 +175,5 @@
     .ll-reader { min-height: auto; border: 0; padding-inline-start: 0; }
 }
 
-.ll-tab-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.ll-tab-scroll { display: flex; min-width: 0; overflow-x: auto; }
-.ll-settings-actions { flex: none; flex-wrap: nowrap; }
-@container (max-width: 28rem) {
-    .ll-settings-actions { gap: .25rem; }
-    .ll-tab-bar button { padding-inline: .5rem; }
-}
 .ll-layout[hidden] { display: none; }
 .ll-prompt { max-height: 24rem; overflow-y: auto; margin-top: .5rem; padding: 1rem; background: var(--muted); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }

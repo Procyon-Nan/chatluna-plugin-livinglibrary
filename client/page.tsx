@@ -86,17 +86,15 @@ export function LibraryPage() {
     return (
         <Tabs className="ll-page" value={tab} onValueChange={setTab}>
             <PageHeader title="livinglibrary">
-                <div className="ll-tab-bar">
-                    <div className="ll-tab-scroll">
-                        <TabsList aria-label="livinglibrary">
-                            {Object.entries(tabs).map(([value, label]) => (
-                                <TabsTrigger key={value} value={value}>
-                                    {label}
-                                </TabsTrigger>
-                            ))}
-                        </TabsList>
-                    </div>
-                    {tab === 'settings' && <div ref={setSettingsToolbar} className="ll-actions ll-settings-actions" />}
+                <div className="flex items-center justify-between gap-2">
+                    <TabsList activateOnFocus aria-label="livinglibrary" className="min-w-0 justify-start overflow-x-auto">
+                        {Object.entries(tabs).map(([value, label]) => (
+                            <TabsTrigger key={value} value={value}>
+                                {label}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
+                    {tab === 'settings' && <div ref={setSettingsToolbar} className="flex shrink-0 gap-2" />}
                     {tab === 'topics' && topic && (
                         <Button variant="outline" onClick={() => navigate('')} disabled={busy}>
                             <ArrowLeft />

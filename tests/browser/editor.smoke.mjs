@@ -274,7 +274,9 @@ try {
     await page.getByRole('heading', { name: 'livinglibrary', exact: true }).waitFor()
     const saveSettings = page.getByRole('button', { name: '保存更改' })
     const directory = page.getByRole('textbox', { name: '知识库保存目录', exact: true })
-    for (const width of [1440, 390]) {
+    await tab('知识主题').press('ArrowRight')
+    await directory.waitFor()
+    for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: 900 })
         let origin
         for (const name of ['知识主题', '插件使用指南', '插件配置']) {
