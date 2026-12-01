@@ -271,7 +271,7 @@ try {
     assert.equal(await tree.count(), 0)
     await checkLayout('topics')
     const tab = (name) => page.getByRole('tab', { name, exact: true })
-    await page.getByRole('heading', { name: 'livinglibrary', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'LivingLibrary', exact: true }).waitFor()
     const saveSettings = page.getByRole('button', { name: '保存更改' })
     const directory = page.getByRole('textbox', { name: '知识库保存目录', exact: true })
     await tab('知识主题').press('ArrowRight')

@@ -85,7 +85,7 @@ export function LibraryPage() {
     )
     return (
         <Tabs className="ll-page" value={tab} onValueChange={setTab}>
-            <PageHeader title="livinglibrary">
+            <PageHeader title="LivingLibrary">
                 <div className="flex items-center justify-between gap-2">
                     <TabsList activateOnFocus aria-label="livinglibrary" className="min-w-0 justify-start overflow-x-auto">
                         {Object.entries(tabs).map(([value, label]) => (

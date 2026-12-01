@@ -27,3 +27,4 @@
 - pending: 插件配置采用 LivingMemory 的表单与目录布局，宽屏在右侧列出配置分组，窄屏在表单上方导航。
 - pending: WebUI 分页栏与 LivingDiary 对齐，窄屏标签可横向滚动，方向键可直接切页，配置操作固定在分页行右侧。
 - pending: WebUI 页签内容切换时沿用 LivingMemory 的淡入上移动画，尊重系统的减少动态效果设置。
+- pending: 将知识库页面左上角标题改为 LivingLibrary。
