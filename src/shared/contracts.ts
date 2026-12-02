@@ -21,8 +21,14 @@ export interface Topic {
     name: string | null
     entries: LibraryEntry[]
     documents: number
-    index: string
     error: string | null
+}
+
+export interface SearchHit {
+    topic: string
+    path: string
+    kind: 'topic' | LibraryEntry['kind']
+    excerpt?: string
 }
 
 export interface ReadResult {

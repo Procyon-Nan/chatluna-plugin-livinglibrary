@@ -1,6 +1,6 @@
 import type {} from '@chatluna/ui-client/client'
 import type { RuntimeActions, RuntimeStates } from '@chatluna/runtime-ui'
-import type { Topic, DocumentContent, UploadFile } from './contracts.js'
+import type { Topic, DocumentContent, SearchHit, UploadFile } from './contracts.js'
 
 declare module '@chatluna/ui-client/client' {
     interface States extends Pick<RuntimeStates, 'plugins.runtime' | 'plugins.document'> {
@@ -8,6 +8,7 @@ declare module '@chatluna/ui-client/client' {
         'livinglibrary.settingsEntry': string | null
     }
     interface Actions extends Pick<RuntimeActions, 'plugins.save'> {
+        'livinglibrary.search'(input: { query: string }): SearchHit[]
         'livinglibrary.createTopic'(input: { name: string }): { id: string }
         'livinglibrary.renameTopic'(input: { topic: string; name: string }): void
         'livinglibrary.deleteTopic'(input: { topic: string }): void

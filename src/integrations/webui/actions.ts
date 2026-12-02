@@ -13,6 +13,14 @@ export function registerAPI(ctx: Context, library: Library, entryId: string | nu
     ui.state('livinglibrary.topics', { get: () => library.list() })
     ctx.effect(() => library.subscribe(() => ui.refresh('livinglibrary.topics')))
     ui.action(
+        'livinglibrary.search',
+        { readOnly: true, input: Schema.object({ query: Schema.string().required() }) },
+        async ({ query }, action) => {
+            await check(action)
+            return library.search(query)
+        },
+    )
+    ui.action(
         'livinglibrary.createTopic',
         { input: Schema.object({ name: Schema.string().required() }) },
         async (input, action) => {

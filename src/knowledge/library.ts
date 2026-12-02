@@ -5,6 +5,7 @@ import * as files from './files.js'
 import { parseDocument } from './markdown.js'
 import { buildTopicSnapshot, type TopicSnapshot } from './topic-index.js'
 import { readTopic } from './reader.js'
+import { searchTopics } from './search.js'
 import { watchTopics } from './watcher.js'
 import { isReadableTopic } from '../shared/catalog.js'
 
@@ -63,8 +64,12 @@ export class Library {
 
     list(): Topic[] {
         return [...this.topics.values()]
-            .map(({ parsed, ...topic }) => topic)
+            .map(({ parsed, index, ...topic }) => topic)
             .sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id, 'zh-CN'))
+    }
+
+    search(query: string) {
+        return searchTopics(this.topics.values(), query)
     }
 
     findReadableTopic(ids: readonly string[] | undefined, reference?: string): string | undefined {

@@ -1,11 +1,10 @@
 import * as React from 'react'
-import { ArrowLeft, Plus } from 'lucide-react'
+import { FolderPlus, Plus } from 'lucide-react'
 import {
     Alert,
     AlertDescription,
     AlertTitle,
     Button,
-    EmptyState,
     PageHeader,
     Skeleton,
     Tabs,
@@ -15,10 +14,13 @@ import {
 } from '@chatluna/ui-kit'
 import { apiErrorMessage, toast, useLive } from '@chatluna/ui-client/client'
 import type {} from '../src/shared/webui.js'
+import { INDEX_FILE } from '../src/shared/limits.js'
+import { LibrarySearch } from './components/library-search.js'
 import { TopicList } from './components/topic-list.js'
 import { TopicWorkspace } from './components/topic-workspace.js'
 import { findEntry } from './components/file-tree.js'
 import { ManagementDialogs, type ManagementRequest } from './components/management-dialogs.js'
+import { useCollectionTransition } from './hooks/use-collection-transition.js'
 import { useDocumentEditor } from './hooks/use-document-editor.js'
 import { Settings } from './settings.js'
 import { Guide } from './guide.js'
@@ -29,18 +31,20 @@ export function LibraryPage() {
     const pageRef = React.useRef<HTMLDivElement>(null)
     const [settingsToolbar, setSettingsToolbar] = React.useState<HTMLDivElement | null>(null)
     const [tab, setTab] = React.useState('topics')
+    const [uploadToolbar, setUploadToolbar] = React.useState<HTMLDivElement | null>(null)
     React.useLayoutEffect(() => {
         pageRef.current?.scrollTo({ top: 0, behavior: 'instant' })
     }, [tab])
     const live = useLive('livinglibrary.topics')
     const topics = live.data ?? []
-    const [location, setLocation] = React.useState({ topicId: '', path: '', index: false })
+    const [location, setLocation] = React.useState({ topicId: '', path: '', anchor: '' })
     const [busy, setBusy] = React.useState(false)
     const [request, setRequest] = React.useState<ManagementRequest | null>(null)
     const topic = topics.find((item) => item.id === location.topicId)
-    const { path, index } = location
+    const prepareTransition = useCollectionTransition(pageRef, topic?.id)
+    const { path } = location
     const entry = topic && path ? findEntry(topic.entries, path) : undefined
-    const editor = useDocumentEditor(topic?.id, entry?.kind === 'file' && !index ? path : undefined, entry?.revision)
+    const editor = useDocumentEditor(topic?.id, entry?.kind === 'file' ? path : undefined, entry?.revision)
 
     async function run(action: () => Promise<void>) {
         setBusy(true)
@@ -53,12 +57,14 @@ export function LibraryPage() {
         }
     }
 
-    function go(nextTopic: string, nextPath = '', showIndex = false) {
-        setLocation({ topicId: nextTopic, path: nextPath, index: showIndex })
+    function go(topicId: string, path = '', anchor = '') {
+        prepareTransition(topicId)
+        setLocation({ topicId, path, anchor })
     }
 
-    function navigate(nextTopic: string, nextPath = '', showIndex = false) {
-        const proceed = () => go(nextTopic, nextPath, showIndex)
+    function navigate(topicId: string, nextPath = INDEX_FILE, anchor = '') {
+        const proceed = () => go(topicId, nextPath, anchor)
+        if (topic?.id === topicId && nextPath === path) return proceed()
         if (!editor.dirty) return proceed()
         setRequest({
             kind: 'discard',
@@ -81,12 +87,6 @@ export function LibraryPage() {
     let error = live.error
     if (live.status === 'missing') error = '知识集数据源尚未注册。'
     if (live.status === 'offline') error = '连接已断开，恢复连接后将更新内容。'
-    const createButton = (
-        <Button onClick={() => setRequest({ kind: 'create-topic' })} disabled={busy || !ready}>
-            <Plus />
-            新建知识集
-        </Button>
-    )
     return (
         <Tabs ref={pageRef} className="ll-page" value={tab} onValueChange={setTab}>
             <PageHeader title="LivingLibrary">
@@ -99,16 +99,24 @@ export function LibraryPage() {
                         ))}
                     </TabsList>
                     {tab === 'settings' && <div ref={setSettingsToolbar} className="flex shrink-0 gap-2" />}
-                    {tab === 'topics' && topic && (
-                        <Button variant="outline" onClick={() => navigate('')} disabled={busy}>
-                            <ArrowLeft />
-                            全部知识集
-                        </Button>
-                    )}
-                    {tab === 'topics' && !topic && topics.length > 0 && createButton}
                 </div>
             </PageHeader>
             <TabsContent value="topics" keepMounted className="ll-layout">
+                <div className="ll-browser-toolbar">
+                    <LibrarySearch topics={topics} onOpen={navigate} />
+                    {topic ? (
+                        <>
+                            <div ref={setUploadToolbar} />
+                            <Button variant="outline" disabled={busy || !ready} onClick={() => setRequest({ kind: 'create-folder', topic, folder: '' })}>
+                                <FolderPlus /> 新建目录
+                            </Button>
+                        </>
+                    ) : (
+                        <Button disabled={busy || !ready} onClick={() => setRequest({ kind: 'create-topic' })}>
+                            <Plus /> 新建知识集
+                        </Button>
+                    )}
+                </div>
                 {error && (
                     <Alert variant="destructive">
                         <AlertTitle>无法同步知识库</AlertTitle>
@@ -120,24 +128,20 @@ export function LibraryPage() {
                         <Skeleton className="h-24 w-full" />
                     </div>
                 )}
-                {!topics.length && ready && !error && (
-                    <EmptyState
-                        title="尚未创建知识集"
-                        hint="先创建一个知识集，例如「Linux 系统」，再上传相关文档。目录与章节会自动编入索引。"
-                        actions={createButton}
-                    />
+                {!topic && (topics.length > 0 || (ready && !error)) && (
+                    <TopicList topics={topics} onOpen={navigate} />
                 )}
-                {!topic && topics.length > 0 && <TopicList topics={topics} onOpen={navigate} />}
                 {topic && (
                     <TopicWorkspace
                         key={topic.id}
+                        uploadToolbar={uploadToolbar}
                         topic={topic}
-                        path={path}
+                        selection={location}
                         entry={entry}
-                        index={index}
                         editor={editor}
                         busy={busy || !ready}
-                        navigate={(path, index) => navigate(topic.id, path, index)}
+                        navigate={(path, anchor) => navigate(topic.id, path, anchor)}
+                        onHome={() => navigate('', '')}
                         manage={setRequest}
                         run={run}
                     />

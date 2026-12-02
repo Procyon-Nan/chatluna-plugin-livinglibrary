@@ -104,7 +104,14 @@ try {
             const [state, setState] = React.useState<any>({ status: 'loading' });
             React.useEffect(() => {
                 let active = true;
-                const refresh = () => fetch(name === 'livinglibrary.topics' ? '/test/topics' : '/test/state/' + name).then(r => r.json()).then(data => { if (active) setState(window.testOffline ? { status: 'offline', data } : { status: 'ready', data }) });
+                let previous;
+                const refresh = () => fetch(name === 'livinglibrary.topics' ? '/test/topics' : '/test/state/' + name).then(r => r.text()).then(raw => {
+                    if (!active) return;
+                    const status = window.testOffline ? 'offline' : 'ready';
+                    if (previous === status + raw) return;
+                    previous = status + raw;
+                    setState({ status, data: JSON.parse(raw) });
+                });
                 refresh(); const timer = setInterval(refresh, 80);
                 return () => { active = false; clearInterval(timer) };
             }, [name]);
@@ -212,7 +219,7 @@ try {
         }
         await page.setViewportSize({ width: 1440, height: 900 })
     }
-    const currentTopic = (name) => page.getByRole('heading', { name, exact: true, level: 2 })
+    const currentTopic = (name) => page.getByRole('complementary', { name: '文件目录' }).getByRole('heading', { name, exact: true, level: 2 })
     const allTopics = page.getByRole('button', { name: '全部知识集', exact: true })
     const topicRow = (name) => page.getByRole('region', { name: '知识集' }).getByRole('button').filter({ hasText: name })
     const tree = page.getByRole('navigation', { name: '知识集文件' })
@@ -249,7 +256,11 @@ try {
     await page.getByRole('button', { name: '系统架构', exact: true }).waitFor()
     const importDir = join(root, '常用指令')
     await fs.mkdir(importDir)
-    await fs.writeFile(join(importDir, '磁盘管理.md'), '# 磁盘管理\n\n## 查看分区')
+    const paragraphs = '分区说明。\n\n'.repeat(30)
+    await fs.writeFile(join(importDir, '磁盘管理.md'), [
+        '---', 'title: 磁盘', '---', '', '# 磁盘管理', '', '> ## 磁盘管理', '',
+        paragraphs, '## 磁盘管理', '', paragraphs, '## 查看分区',
+    ].join('\n'))
     await page.getByRole('button', { name: '更多上传方式' }).click()
     const directoryChooser = page.waitForEvent('filechooser')
     await page.getByRole('menuitem', { name: '上传目录' }).click()
@@ -269,6 +280,51 @@ try {
     await topicRow('Linux 系统').waitFor()
     await topicRow('运维规范').waitFor()
     assert.equal(await tree.count(), 0)
+    assert.equal(await page.getByRole('navigation', { name: '当前位置' }).count(), 0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const title = page.locator(`[data-topic-heading="${topic}"]`)
+    const titleStyle = () => title.evaluate((el) => {
+        const { fontSize, fontWeight, lineHeight, color } = getComputedStyle(el)
+        return [fontSize, fontWeight, lineHeight, color]
+    })
+    const catalogStyle = await titleStyle()
+    const movement = await title.evaluate(async (el) => {
+        const sourceX = el.getBoundingClientRect().x
+        el.querySelector('button').click()
+        await new Promise(requestAnimationFrame)
+        const target = document.querySelector('.ll-tree-bar h2')
+        const animation = target.getAnimations()[0]
+        const start = animation.effect.getKeyframes()[0].transform
+        await animation.finished
+        return { distance: sourceX - target.getBoundingClientRect().x, start }
+    })
+    assert.ok(movement.distance > 50)
+    assert.ok(Math.abs(parseFloat(movement.start.match(/translate\(([-.\d]+)/)[1]) - movement.distance) < 1)
+    assert.deepEqual(await titleStyle(), catalogStyle)
+    assert.equal(await tree.getByRole('button', { name: '知识集索引' }).getAttribute('aria-current'), 'page')
+    await page.getByRole('region', { name: '阅读区' }).getByRole('heading', { name: 'Linux 系统' }).waitFor()
+    const homeBox = await allTopics.boundingBox()
+    assert.ok(homeBox.x + homeBox.width <= (await title.boundingBox()).x)
+    await allTopics.click()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const overview = page.getByRole('region', { name: '知识集', exact: true })
+    await overview.getByRole('button', { name: '系统运维手册.md', exact: true }).click()
+    await page.getByRole('article').getByRole('heading', { name: '日志检查' }).waitFor()
+    await currentTopic('Linux 系统').waitFor()
+    assert.equal(await title.evaluate((el) => el.getAnimations().length), 0)
+    assert.equal(await page.getByRole('button', { name: '新建知识集' }).count(), 0)
+    await page.getByRole('button', { name: '上传文档', exact: true }).waitFor()
+    const toolbarQuery = page.getByRole('searchbox', { name: '查询' })
+    await toolbarQuery.fill('内核')
+    await page.getByRole('list', { name: '查询结果' }).waitFor()
+    await toolbarQuery.press('Escape')
+    await page.getByRole('list', { name: '查询结果' }).waitFor({ state: 'hidden' })
+    await page.getByRole('article').getByRole('heading', { name: '日志检查' }).waitFor()
+    await page.getByRole('button', { name: '清除查询' }).click()
+    await allTopics.click()
+    await overview.getByRole('button', { name: '系统架构', exact: true }).click()
+    await tree.getByRole('button', { name: '内核', exact: true }).waitFor()
+    await allTopics.click()
     await checkLayout('topics')
     const tab = (name) => page.getByRole('tab', { name, exact: true })
     await page.getByRole('heading', { name: 'LivingLibrary', exact: true }).waitFor()
@@ -376,18 +432,75 @@ try {
     await picker.waitFor({ state: 'hidden' })
     await page.getByRole('link', { name: 'LivingLibrary', exact: true }).click()
     await tab('知识集').click()
-    const search = page.getByRole('searchbox', { name: '查找知识集' })
-    await search.fill('运维')
-    assert.equal(await topicRow('Linux 系统').count(), 0)
+    const search = page.getByRole('searchbox', { name: '查询' })
+    const results = page.getByRole('list', { name: '查询结果' })
+    const createBounds = await page.getByRole('button', { name: '新建知识集' }).boundingBox()
+    const searchBounds = await search.boundingBox()
+    assert.ok(createBounds.x >= searchBounds.x + searchBounds.width)
+    assert.ok(Math.abs(createBounds.y + createBounds.height / 2 - searchBounds.y - searchBounds.height / 2) < 3)
+    await search.fill('JOURNALCTL')
+    const byContent = results.getByRole('button', { name: /系统运维手册\.md.*journalctl/ })
+    await byContent.click()
+    await tree.getByRole('button', { name: '展开 常用指令' }).click()
+    await search.fill('内核')
+    await results.getByRole('button', { name: /系统架构\/内核/ }).click()
+    await tree.getByRole('button', { name: '磁盘分区.md', exact: true }).waitFor()
+    await search.fill('JOURNALCTL')
+    await byContent.click()
+    await page.getByRole('article').getByRole('heading', { name: '日志检查' }).waitFor()
+    await allTopics.click()
+    assert.equal(await search.inputValue(), 'JOURNALCTL')
+    await search.fill('磁盘分区.md')
+    await results.getByRole('button', { name: /常用指令\/磁盘分区\.md/ }).waitFor()
+    await search.fill('内核')
+    await results.getByRole('button', { name: /系统架构\/内核/ }).click()
+    assert.equal(await tree.getByRole('button', { name: '收起 内核', exact: true }).getAttribute('aria-expanded'), 'true')
+    await allTopics.click()
+    await search.fill('不存在的关键词')
+    await page.getByText('没有匹配结果', { exact: true }).waitFor()
+    await search.fill('运维规范')
     await page.setViewportSize({ width: 390, height: 900 })
-    await selectTopic('运维规范')
+    await results.getByRole('button', { name: '运维规范', exact: true }).click()
     await currentTopic('运维规范').waitFor()
+    await allTopics.click()
+    await page.getByRole('button', { name: '清除查询' }).click()
     await selectTopic('Linux 系统')
     const indexReader = page.getByRole('region', { name: '阅读区' })
-    await tree.getByRole('button', { name: '知识集索引' }).click()
+    assert.equal(await tree.isVisible(), false)
+    assert.equal(await indexReader.getByText(/查看.*原文/).count(), 0)
+    await indexReader.getByRole('heading', { name: 'Linux 系统', exact: true }).waitFor()
+    const folder = indexReader.getByText('常用指令/', { exact: true })
+    await folder.click()
+    await indexReader.getByRole('button', { name: '磁盘分区.md' }).waitFor({ state: 'hidden' })
+    await folder.click()
+    const branches = await indexReader.locator('.ll-index > ul > li').evaluateAll((items) =>
+        items.map((item) => ({
+            continues: getComputedStyle(item, '::before').display !== 'none',
+            arm: parseFloat(getComputedStyle(item, '::after').borderBottomWidth),
+        })),
+    )
+    assert.ok(branches.length > 1)
+    assert.ok(branches.every(({ continues, arm }, i) => arm === 1 && continues === (i < branches.length - 1)))
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    await page.locator('.ll-index').screenshot({ path: join(temporary, 'index-tree-dark.png') })
+    await page.evaluate(() => document.documentElement.classList.remove('dark'))
+    await page.setViewportSize({ width: 390, height: 900 })
+    const chapters = indexReader.getByRole('button', { name: '磁盘管理', exact: true })
+    for (const [i, tag] of ['H1', 'H2'].entries()) {
+        await chapters.nth(i).click()
+        await page.waitForFunction((tag) => document.activeElement?.tagName === tag &&
+            document.activeElement.textContent === '磁盘管理' && !document.activeElement.closest('blockquote'), tag)
+        const target = await page.locator(':focus').boundingBox()
+        const toolbar = await page.locator('.ll-browser-toolbar').boundingBox()
+        assert.ok(target.y >= toolbar.y + toolbar.height - 1 && target.y < 900, '目标章节在窄屏查询栏下方可见')
+        await page.getByRole('button', { name: '文件目录', exact: true }).click()
+        await tree.getByRole('button', { name: '知识集索引' }).click()
+    }
     await indexReader.getByRole('button', { name: '磁盘分区.md' }).click()
     await indexReader.getByRole('heading', { name: '查看分区' }).waitFor()
     assert.equal(await tree.isVisible(), false)
+    assert.equal(await allTopics.isVisible(), true)
     await page.getByRole('button', { name: '文件目录', exact: true }).click()
     const selected = tree.getByRole('button', { name: '磁盘分区.md', exact: true })
     assert.equal(await selected.getAttribute('aria-current'), 'page')
@@ -399,10 +512,25 @@ try {
     const sidebarBounds = await tree.boundingBox()
     const bodyBounds = await indexReader.boundingBox()
     assert.ok(sidebarBounds.x + sidebarBounds.width <= bodyBounds.x)
-    await tree.getByRole('button', { name: '系统架构', exact: true }).click()
+    await tree.getByRole('button', { name: '展开 系统架构', exact: true }).click()
     await tree.getByRole('button', { name: '内核', exact: true }).waitFor()
     await indexReader.getByRole('heading', { name: '日志检查' }).waitFor()
-    await tree.getByRole('button', { name: '系统架构', exact: true }).click()
+    await tree.getByRole('button', { name: '内核', exact: true }).click()
+    const rows = tree.locator('.ll-tree-row')
+    assert.equal(await rows.locator('[aria-current="page"]').count(), 1)
+    assert.equal(await rows.locator('[aria-current="page"]').innerText(), '内核')
+    const selectedBounds = await tree.locator('[data-selected="true"]').boundingBox()
+    const rootBounds = await tree.getByRole('button', { name: '系统架构', exact: true }).locator('..').boundingBox()
+    assert.equal(selectedBounds.x, rootBounds.x)
+    assert.equal(selectedBounds.width, rootBounds.width)
+    for (const row of await tree.locator('.ll-tree-row:has([aria-expanded="true"])[data-selected="false"]').all()) {
+        assert.ok(await row.evaluate((el) =>
+            [el, el.querySelector('.ll-tree-name'), el.querySelector('.ll-tree-expander')].every(
+                (node) => getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)',
+            ),
+        ))
+    }
+    await tree.getByRole('button', { name: '收起 系统架构', exact: true }).click()
     assert.equal(await tree.getByRole('button', { name: '内核', exact: true }).count(), 0)
     await page.evaluate(() => document.documentElement.classList.remove('dark'))
     // 已选上传目标被外部删除时，禁止将文件导入失效的位置。
@@ -418,7 +546,7 @@ try {
     const editor = page.getByRole('textbox', { name: 'Markdown 正文' })
     const openDocument = async () => {
         await selectTopic('Linux 系统')
-        await page.getByRole('button', { name: '正文.md', exact: true }).click()
+        await tree.getByRole('button', { name: '正文.md', exact: true }).click()
         const edit = page.getByRole('button', { name: '编辑正文', exact: true })
         await edit.or(editor).first().waitFor()
         if (await edit.isVisible()) await edit.click()
@@ -442,18 +570,22 @@ try {
     await page.goBack()
     // 先读取另一份文档，再让草稿所在文档首次读取失败；重试应恢复原草稿。
     await selectTopic('Linux 系统')
-    await page.getByRole('button', { name: '系统运维手册.md', exact: true }).click()
+    await tree.getByRole('button', { name: '系统运维手册.md', exact: true }).click()
     await page.getByRole('article', { name: '正文预览' }).waitFor()
     await page.route(
         '**/test/action/livinglibrary.document',
         (route) => route.fulfill({ status: 503, json: { error: '正文读取中断' } }),
         { times: 1 },
     )
-    await page.getByRole('button', { name: '正文.md', exact: true }).click()
+    await tree.getByRole('button', { name: '正文.md', exact: true }).click()
     await page.getByRole('alert').filter({ hasText: '正文读取中断' }).getByRole('button', { name: '重新加载' }).click()
     await expectContent('跨路由草稿')
     await page.reload()
-    await openDocument()
+    await selectTopic('Linux 系统')
+    await indexReader.getByRole('button', { name: '初始正文', exact: true }).click()
+    await indexReader.getByRole('heading', { name: '初始正文', exact: true }).waitFor()
+    assert.equal(await indexReader.getByRole('button', { name: '保存', exact: true }).count(), 0)
+    await indexReader.getByRole('button', { name: '编辑正文', exact: true }).click()
     await expectContent('跨路由草稿')
     await page.getByRole('button', { name: '保存', exact: true }).click()
     await page.waitForFunction(() => !window.hasUnsavedChanges())

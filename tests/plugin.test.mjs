@@ -53,6 +53,7 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
         return action.run(action.options.input(input), { user: 'owner' })
     }
     await assert.rejects(invoke('livinglibrary.createTopic', { name: 'Linux 系统' }))
+    await assert.rejects(invoke('livinglibrary.search', { query: '安装' }))
     assert.deepEqual(states.get('livinglibrary.topics').get(), [])
     permissionLevel = 4
     const { id } = await invoke('livinglibrary.createTopic', { name: 'Linux 系统' })

@@ -41,6 +41,7 @@ livinglibrary/
 │   │   ├── watcher.ts              # 文件事件合并与监听释放
 │   │   ├── markdown.ts             # 单文档标题、范围与版本解析
 │   │   ├── topic-index.ts          # 主题目录及 _index.md 构建
+│   │   ├── search.ts               # 知识集、条目名称与正文查询
 │   │   └── reader.ts               # 引用、章节与分页读取
 │   ├── integrations/
 │   │   ├── bot.ts                  # 系统提示词与工具注册
@@ -63,13 +64,15 @@ livinglibrary/
 │   ├── editor-drafts.ts            # 按主题和路径保存当前标签页草稿
 │   ├── components/
 │   │   ├── page-outline.tsx        # 配置与指南共用的页内目录
-│   │   ├── topic-list.tsx          # 主题总览与搜索
+│   │   ├── topic-list.tsx          # 知识集分栏目录与一级条目入口
+│   │   ├── library-search.tsx      # 跨知识集查询与结果浮层
 │   │   ├── topic-workspace.tsx     # 当前主题的文档与索引视图、主题操作菜单
 │   │   ├── file-tree.tsx           # 可展开的目录树与文件操作
 │   │   ├── document-editor.tsx     # 正文编辑与章节导航
 │   │   ├── topic-index.tsx         # 主题索引展示
 │   │   ├── upload-dialog.tsx       # 上传状态、入口与拖放区域
 │   │   └── management-dialogs.tsx  # 新建、移动、删除与确认表单
+│   ├── hooks/use-collection-transition.ts # 知识集标题位移动画与总览滚动位置
 │   ├── hooks/use-document-editor.ts # 加载、草稿、保存与未保存状态
 │   └── style.css                   # 页面样式
 ├── tests/

@@ -3,6 +3,7 @@ import type { SourceEntry } from './files.js'
 import { parseDocument } from './markdown.js'
 
 export interface TopicSnapshot extends Topic {
+    index: string
     parsed: Map<string, DocumentContent>
 }
 

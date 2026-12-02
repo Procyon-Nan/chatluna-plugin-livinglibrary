@@ -1,28 +1,45 @@
-import * as React from 'react'
-import { BookOpen, ChevronRight } from 'lucide-react'
-import { Button, EmptyState, SearchBox } from '@chatluna/ui-kit'
+import { FileText, Folder } from 'lucide-react'
+import { Button, EmptyState } from '@chatluna/ui-kit'
 import type { Topic } from '../../src/shared/contracts.js'
 
-export function TopicList({ topics, onOpen }: { topics: Topic[]; onOpen(id: string): void }) {
-    const [query, setQuery] = React.useState('')
-    const search = query.trim().toLowerCase()
-    const matches = topics.filter((topic) => (topic.name ?? topic.id).toLowerCase().includes(search))
+const previewLimit = 5
+
+export function TopicList({ topics, onOpen }: { topics: Topic[]; onOpen(id: string, path?: string): void }) {
+    if (!topics.length) return <EmptyState title="尚未创建知识集" hint="先创建一个知识集，例如「Linux 系统」，再上传相关文档。" />
     return (
-        <section aria-label="知识集">
-            <SearchBox value={query} onChange={setQuery} placeholder="查找知识集" clearLabel="清除搜索" />
-            <ul className="ll-topics">
-                {matches.map((topic) => (
-                    <li key={topic.id}>
-                        <Button variant="ghost" className="ll-topic-row" onClick={() => onOpen(topic.id)}>
-                            <BookOpen />
-                            <span className="ll-truncate">{topic.name ?? topic.id}</span>
-                            <small>{topic.error ? '索引异常' : `${topic.documents} 份文档`}</small>
-                            <ChevronRight />
-                        </Button>
-                    </li>
-                ))}
-            </ul>
-            {!matches.length && <EmptyState title="没有匹配的知识集" />}
+        <section className="ll-catalog" aria-label="知识集">
+            {topics.map((topic) => (
+                <section key={topic.id} className="ll-collection">
+                    <div className="ll-collection-title">
+                        <h3 className="ll-collection-name" data-topic-heading={topic.id}>
+                            <button type="button" onClick={() => onOpen(topic.id)}>{topic.name ?? topic.id}</button>
+                        </h3>
+                        <small>{topic.error ? '索引异常' : `${topic.documents} 份文档`}</small>
+                    </div>
+                    {!topic.error && (
+                        <>
+                            {topic.entries.length === 0 && <p className="ll-muted">暂无文档或目录</p>}
+                            <ul>
+                                {topic.entries.slice(0, previewLimit).map((entry) => {
+                                    const Icon = entry.kind === 'directory' ? Folder : FileText
+                                    return (
+                                        <li key={entry.path}>
+                                            <Button variant="ghost" size="sm" title={entry.name} onClick={() => onOpen(topic.id, entry.path)}>
+                                                <Icon /><span className="ll-truncate">{entry.name}</span>
+                                            </Button>
+                                        </li>
+                                    )
+                                })}
+                            </ul>
+                            {topic.entries.length > previewLimit && (
+                                <Button variant="link" size="sm" onClick={() => onOpen(topic.id)}>
+                                    查看其余 {topic.entries.length - previewLimit} 项
+                                </Button>
+                            )}
+                        </>
+                    )}
+                </section>
+            ))}
         </section>
     )
 }

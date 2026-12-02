@@ -16,24 +16,26 @@ export function findEntry(entries: LibraryEntry[], path: string): LibraryEntry |
 
 interface Props {
     topic: Topic
-    path: string
+    selection: { path: string }
+    isDirectory: boolean
     busy: boolean
     onOpen(path: string): void
     manage(request: ManagementRequest): void
     choose(folder: string, directory?: boolean): void
 }
 
-export function FileTree({ topic, path, busy, onOpen, manage, choose }: Props) {
+export function FileTree({ topic, selection, isDirectory, busy, onOpen, manage, choose }: Props) {
+    const { path } = selection
     const [expanded, setExpanded] = React.useState<Set<string>>(() => new Set())
-    // 从索引打开深层文件时展开祖先，同时保留用户展开的其他分支。
-    React.useEffect(() => {
-        if (!path.includes('/')) return
+    React.useLayoutEffect(() => {
+        if (!isDirectory && !path.includes('/')) return
         setExpanded((current) => {
             const next = new Set(current)
             for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) next.add(path.slice(0, i))
+            if (isDirectory) next.add(path)
             return next
         })
-    }, [path])
+    }, [selection, path, isDirectory])
 
     function toggle(folder: string) {
         setExpanded((current) => {
@@ -44,7 +46,7 @@ export function FileTree({ topic, path, busy, onOpen, manage, choose }: Props) {
         })
     }
 
-    function branch(entries: LibraryEntry[]) {
+    function branch(entries: LibraryEntry[], depth: number) {
         return (
             <ul className="ll-tree">
                 {entries.map((item) => {
@@ -53,18 +55,29 @@ export function FileTree({ topic, path, busy, onOpen, manage, choose }: Props) {
                     const Icon = folder ? (open ? FolderOpen : Folder) : FileText
                     return (
                         <li key={item.path}>
-                            <div className="ll-tree-row" data-selected={path === item.path}>
+                            <div className="ll-tree-row" data-selected={path === item.path} style={{ paddingInlineStart: `calc(.25rem + ${depth} * .875rem)` }}>
+                                {folder && (
+                                    <button
+                                        type="button"
+                                        className="ll-tree-expander"
+                                        aria-label={`${open ? '收起' : '展开'} ${item.name}`}
+                                        aria-expanded={open}
+                                        disabled={busy}
+                                        onClick={() => toggle(item.path)}
+                                    >
+                                        <ChevronRight size={13} />
+                                    </button>
+                                )}
                                 <Button
                                     variant="ghost"
                                     size="sm"
                                     className="ll-tree-name"
-                                    aria-expanded={folder ? open : undefined}
+                                    data-kind={item.kind}
                                     aria-current={path === item.path ? 'page' : undefined}
                                     title={item.path}
                                     disabled={busy}
-                                    onClick={() => (folder ? toggle(item.path) : onOpen(item.path))}
+                                    onClick={() => onOpen(item.path)}
                                 >
-                                    {folder && <ChevronRight className="ll-chevron" />}
                                     <Icon />
                                     <span className="ll-truncate">{item.name}</span>
                                 </Button>
@@ -116,7 +129,7 @@ export function FileTree({ topic, path, busy, onOpen, manage, choose }: Props) {
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </div>
-                            {open && branch(item.children ?? [])}
+                            {open && branch(item.children ?? [], depth + 1)}
                         </li>
                     )
                 })}
@@ -124,5 +137,5 @@ export function FileTree({ topic, path, busy, onOpen, manage, choose }: Props) {
         )
     }
 
-    return branch(topic.entries)
+    return branch(topic.entries, 0)
 }

@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { Ellipsis, FolderPlus, ListTree, PanelLeft, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Ellipsis, House, ListTree, PanelLeft, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import {
     Alert,
     AlertDescription,
@@ -13,6 +14,7 @@ import {
     EmptyState,
 } from '@chatluna/ui-kit'
 import { callAction, toast } from '@chatluna/ui-client/client'
+import { INDEX_FILE } from '../../src/shared/limits.js'
 import type { LibraryEntry, Topic } from '../../src/shared/contracts.js'
 import type { DocumentEditorState } from '../hooks/use-document-editor.js'
 import { DocumentEditor } from './document-editor.js'
@@ -22,23 +24,24 @@ import { TopicIndex } from './topic-index.js'
 import { UploadDialog } from './upload-dialog.js'
 
 interface Props {
+    uploadToolbar: HTMLDivElement | null
     topic: Topic
-    path: string
+    selection: { path: string; anchor: string }
     entry: LibraryEntry | undefined
-    index: boolean
     editor: DocumentEditorState
     busy: boolean
-    navigate(path: string, index?: boolean): void
+    onHome(): void
+    navigate(path: string, anchor?: string): void
     manage(request: ManagementRequest): void
     run(action: () => Promise<void>): Promise<void>
 }
 
-export function TopicWorkspace({ topic, path, entry, index, busy, editor, navigate, manage, run }: Props) {
-    const [treeOpen, setTreeOpen] = React.useState(true)
-    function open(file: string, showIndex = false) {
-        setTreeOpen(false)
-        if (file !== path || showIndex !== index) navigate(file, showIndex)
-    }
+export function TopicWorkspace({ uploadToolbar, topic, selection, entry, busy, editor, navigate, onHome, manage, run }: Props) {
+    const { path, anchor } = selection
+    const index = path === INDEX_FILE
+    const showDirectory = !index && entry?.kind !== 'file'
+    const [treeOpen, setTreeOpen] = React.useState(showDirectory)
+    React.useLayoutEffect(() => setTreeOpen(showDirectory), [selection, showDirectory])
 
     async function reindex() {
         await callAction('livinglibrary.reindex', { topic: topic.id })
@@ -46,12 +49,12 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
     }
 
     function reader() {
-        if (index) return <TopicIndex topic={topic} onOpen={open} />
+        if (index) return <TopicIndex topic={topic} onOpen={navigate} />
         if (entry?.kind === 'file')
             return (
                 <DocumentEditor
-                    key={path}
                     path={path}
+                    anchor={anchor}
                     state={editor}
                     busy={busy}
                     onSave={() => run(editor.save)}
@@ -61,6 +64,7 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
                     }}
                 />
             )
+        if (entry?.kind === 'directory') return <EmptyState title={entry.name} hint="从目录树中选择文档。" />
         if (path) return <EmptyState title="这个位置已移动或删除" hint="从目录树中选择其他文档。" />
         if (!topic.documents)
             return <EmptyState title="知识集中还没有文档" hint="上传 Markdown 文档或目录后，即可在这里阅读。" />
@@ -75,35 +79,29 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
                     <AlertDescription>{topic.error}</AlertDescription>
                 </Alert>
             )}
-            <Button
-                variant="outline"
-                size="sm"
-                className="ll-tree-toggle"
-                aria-controls="ll-tree-panel"
-                aria-expanded={treeOpen}
-                onClick={() => setTreeOpen(!treeOpen)}
-            >
-                <PanelLeft />
-                文件目录
-            </Button>
             <div className="ll-split" data-tree-open={treeOpen}>
-                <aside className="ll-sidebar" id="ll-tree-panel" aria-label="文件目录">
+                <aside className="ll-sidebar" aria-label="文件目录">
                     <UploadDialog topic={topic} busy={busy} run={run}>
                         {(buttons, choose) => (
                             <>
                                 <div className="ll-tree-bar">
-                                    <h2 className="ll-section-label" title={topic.name ?? topic.id}>
+                                    <Button variant="ghost" size="icon-sm" aria-label="全部知识集" title="返回全部知识集" onClick={onHome}>
+                                        <House />
+                                    </Button>
+                                    <h2 className="ll-collection-name" data-topic-heading={topic.id} title={topic.name ?? topic.id}>
                                         {topic.name ?? topic.id}
                                     </h2>
                                     <Button
                                         variant="ghost"
                                         size="icon-sm"
-                                        title="新建目录"
-                                        aria-label="新建目录"
-                                        disabled={busy}
-                                        onClick={() => manage({ kind: 'create-folder', topic, folder: '' })}
+                                        className="ll-tree-toggle"
+                                        aria-label="文件目录"
+                                        title="文件目录"
+                                        aria-controls="ll-tree-panel"
+                                        aria-expanded={treeOpen}
+                                        onClick={() => setTreeOpen(!treeOpen)}
                                     >
-                                        <FolderPlus />
+                                        <PanelLeft />
                                     </Button>
                                     <DropdownMenu>
                                         <DropdownMenuTrigger
@@ -138,24 +136,25 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>
-                                {buttons}
-                                <nav className="ll-tree-nav" aria-label="知识集文件">
+                                {uploadToolbar && createPortal(buttons, uploadToolbar)}
+                                <nav id="ll-tree-panel" className="ll-tree-nav" aria-label="知识集文件">
                                     <Button
                                         variant={index ? 'secondary' : 'ghost'}
                                         size="sm"
                                         className="ll-index-link"
                                         aria-current={index ? 'page' : undefined}
                                         disabled={busy}
-                                        onClick={() => open('', true)}
+                                        onClick={() => navigate(INDEX_FILE)}
                                     >
                                         <ListTree />
                                         知识集索引
                                     </Button>
                                     <FileTree
                                         topic={topic}
-                                        path={path}
+                                        selection={selection}
+                                        isDirectory={entry?.kind === 'directory'}
                                         busy={busy}
-                                        onOpen={open}
+                                        onOpen={navigate}
                                         manage={manage}
                                         choose={choose}
                                     />
@@ -165,7 +164,7 @@ export function TopicWorkspace({ topic, path, entry, index, busy, editor, naviga
                     </UploadDialog>
                 </aside>
                 <section className="ll-reader" aria-label="阅读区">
-                    {reader()}
+                    <div key={path} className="ll-reader-body">{reader()}</div>
                 </section>
             </div>
         </section>

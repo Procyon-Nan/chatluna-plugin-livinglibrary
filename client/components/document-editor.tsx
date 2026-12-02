@@ -1,11 +1,14 @@
 import * as React from 'react'
+import MarkdownIt from 'markdown-it-ts'
 import { Eye, Pencil, RefreshCw, Save } from 'lucide-react'
 import { Alert, AlertDescription, Badge, Button, Skeleton, Textarea } from '@chatluna/ui-kit'
+import { toast } from '@chatluna/ui-client/client'
 import { Markdown } from '@chatluna/ui-code'
 import type { Heading } from '../../src/shared/contracts.js'
 import type { DocumentEditorState } from '../hooks/use-document-editor.js'
 
 interface Props {
+    anchor: string
     path: string
     state: DocumentEditorState
     busy: boolean
@@ -13,7 +16,8 @@ interface Props {
     onReload(): void
 }
 
-export function DocumentEditor({ path, state, busy, onSave, onReload }: Props) {
+export function DocumentEditor(props: Props) {
+    const { state, busy, onReload } = props
     if (!state.document) {
         if (state.error)
             return (
@@ -30,11 +34,12 @@ export function DocumentEditor({ path, state, busy, onSave, onReload }: Props) {
             </div>
         )
     }
-    return <LoadedEditor path={path} state={state} document={state.document} busy={busy} onSave={onSave} onReload={onReload} />
+    return <LoadedEditor {...props} document={state.document} />
 }
 
 function LoadedEditor({
     path,
+    anchor,
     state,
     document,
     busy,
@@ -42,7 +47,34 @@ function LoadedEditor({
     onReload,
 }: Props & { document: NonNullable<DocumentEditorState['document']> }) {
     const editorInput = React.useRef<HTMLTextAreaElement>(null)
-    const [showEditor, setEditing] = React.useState(state.dirty)
+    const preview = React.useRef<HTMLElement>(null)
+    const initialAnchor = React.useRef(anchor)
+    const [view, setView] = React.useState<'preview' | 'saved' | 'edit'>(() => {
+        if (!state.dirty) return 'preview'
+        return anchor ? 'saved' : 'edit'
+    })
+    const showEditor = view === 'edit'
+    const indexedPreview = view === 'saved' && state.dirty
+    const previewText = indexedPreview ? document.content : state.draft
+
+    React.useLayoutEffect(() => {
+        const requested = initialAnchor.current
+        if (!requested || !preview.current) return
+        initialAnchor.current = ''
+        const heading = document.headings.find((item) => item.anchor === requested)
+        // 按宿主渲染器的源行定位，文件头、引用或同名标题都可能改变 DOM 中的标题序号。
+        const rendered = MarkdownIt({ html: false, linkify: true }).parse(document.content)
+            .filter((token) => token.type === 'heading_open' && token.level === 0)
+        const position = rendered.findIndex((token) => heading && token.map?.[0] === heading.line - 1)
+        const target = preview.current.querySelectorAll<HTMLElement>(':scope > div > :is(h1,h2,h3,h4,h5,h6)')[position]
+        if (!target) {
+            toast.error('无法定位该章节，请重新查看知识集索引。')
+            return
+        }
+        target.tabIndex = -1
+        target.focus({ preventScroll: true })
+        target.scrollIntoView({ block: 'start', behavior: 'instant' })
+    }, [document])
 
     function jump(heading: Heading) {
         const area = editorInput.current
@@ -57,13 +89,13 @@ function LoadedEditor({
             <div className="ll-document-bar">
                 <div className="ll-section-label">
                     <span className="ll-truncate" title={path}>{path}</span>
-                    {state.dirty && <Badge variant="secondary">未保存</Badge>}
+                    {state.dirty && <Badge variant="secondary">{indexedPreview ? '已保存版本' : '未保存'}</Badge>}
                 </div>
                 <div className="ll-actions">
                     <Button
                         variant={showEditor ? 'ghost' : 'outline'}
                         disabled={busy}
-                        onClick={() => setEditing(!showEditor)}
+                        onClick={() => setView(showEditor ? 'preview' : 'edit')}
                     >
                         {showEditor ? <Eye /> : <Pencil />}
                         {showEditor ? '预览' : '编辑正文'}
@@ -80,7 +112,7 @@ function LoadedEditor({
                             <RefreshCw />
                         </Button>
                     )}
-                    {(showEditor || state.dirty) && (
+                    {(showEditor || (state.dirty && !indexedPreview)) && (
                         <Button disabled={busy || !state.dirty || state.conflict} onClick={() => void onSave()}>
                             <Save />
                             保存
@@ -138,8 +170,8 @@ function LoadedEditor({
                     )}
                 </div>
             ) : (
-                <article aria-label="正文预览" className="ll-reading">
-                    {state.draft.trim() ? <Markdown text={state.draft} /> : <p className="ll-muted">文档内容为空。</p>}
+                <article ref={preview} aria-label="正文预览" className="ll-reading">
+                    {previewText.trim() ? <Markdown text={previewText} /> : <p className="ll-muted">文档内容为空。</p>}
                 </article>
             )}
         </div>
