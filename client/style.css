@@ -10,6 +10,8 @@
     container-type: inline-size;
 }
 .ll-page > header {
+    background-color: var(--background);
+    backdrop-filter: none;
     margin-block: 0;
     flex: none;
     row-gap: calc(4 * var(--spacing));
