@@ -21,12 +21,12 @@ export function registerKnowledge(ctx: Context, library: Library) {
     ctx.tools.define(
         defineTool<ReadInput>({
             name: READ_TOOL_NAME,
-            description: 'Read a LivingLibrary knowledge collection. Start with its index, then follow a link to the Markdown document or section you need.',
+            description: 'Read a LivingLibrary knowledge collection. Pass only the collection name to browse its index, then follow a link to the Markdown document or section you need.',
             args: Schema.args({
                 topic: Schema.string().required().description('Exact collection name as listed in the LivingLibrary guide.'),
                 reference: Schema.string()
-                    .required()
-                    .description('Use _index.md for the index. For a document or section, copy the relative link target exactly, including any #anchor.'),
+                    .optional()
+                    .description('For a document or section, copy its relative link target from the collection index, including any #anchor.'),
                 offset: Schema.natural()
                     .optional()
                     .description('Omit on the first read. To continue, keep topic and reference unchanged and pass the previous nextOffset. A null nextOffset marks the end.'),

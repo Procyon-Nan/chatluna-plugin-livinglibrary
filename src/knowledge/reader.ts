@@ -1,4 +1,3 @@
-import { INDEX_FILE } from '../shared/limits.js'
 import type { ReadInput, ReadResult } from '../shared/contracts.js'
 import type { TopicSnapshot } from './topic-index.js'
 
@@ -13,23 +12,22 @@ export function decodeReference(reference: string): { path: string; anchor?: str
         path = decodeURIComponent(rawPath.replace(/^\.\//, ''))
         if (split !== -1) anchor = decodeURIComponent(reference.slice(split + 1))
     } catch {
-        throw new Error('Invalid link encoding. Copy the link target from _index.md.')
+        throw new Error('Invalid link encoding. Copy the link target from the collection index.')
     }
-    if (path === INDEX_FILE && anchor) throw new Error('Use _index.md without a section anchor.')
     return anchor ? { path, anchor } : { path }
 }
 
 export function readTopic(topic: TopicSnapshot, input: ReadInput): ReadResult {
     if (topic.error || topic.name === null) throw new Error('Collection index unavailable.')
-    const { path, anchor } = decodeReference(input.reference)
     let content = topic.index
-    if (path !== INDEX_FILE) {
+    if (input.reference) {
+        const { path, anchor } = decodeReference(input.reference)
         const doc = topic.parsed.get(path)
-        if (!doc) throw new Error('Document not found. Choose a document link from _index.md.')
+        if (!doc) throw new Error('Document not found. Choose a document link from the collection index.')
         content = doc.content
         if (anchor) {
             const heading = doc.headings.find((item) => item.anchor === anchor)
-            if (!heading) throw new Error('Section not found. Choose a section link from _index.md.')
+            if (!heading) throw new Error('Section not found. Choose a section link from the collection index.')
             content = content.slice(heading.start, heading.end)
         }
     }
@@ -40,7 +38,7 @@ export function readTopic(topic: TopicSnapshot, input: ReadInput): ReadResult {
     if (end < content.length && /[\uD800-\uDBFF]/.test(content[end - 1]!)) end--
     return {
         topic: topic.name,
-        reference: input.reference,
+        ...(input.reference && { reference: input.reference }),
         content: content.slice(offset, end),
         offset,
         nextOffset: end < content.length ? end : null,

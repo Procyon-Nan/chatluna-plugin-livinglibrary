@@ -35,7 +35,7 @@ test('多文件、多层目录的上传、主题索引、按章节读取和首�
         { path: '备注.md', content: '没有标题的完整正文。' },
     ])
     const topic = library.list()[0]
-    const index = library.read({ topic: id, reference: '_index.md' })
+    const index = library.read({ topic: id })
     assert.equal(topic.documents, 3)
     assert.ok(!('index' in topic))
     assert.match(index.content, /运维\//)
@@ -68,12 +68,12 @@ test('移动、重命名、编辑、删除和重启均更新同一主题，拒�
     const revision = library.document(id, '文档.md').revision
     await library.save(id, '文档.md', '# 新标题\n更新', revision)
     await assert.rejects(library.save(id, '文档.md', '旧编辑', revision), /变化/)
-    assert.match(library.read({ topic: id, reference: '_index.md' }).content, /新标题/)
+    assert.match(library.read({ topic: id }).content, /新标题/)
     await library.mkdir(id, '资料/内部')
     await library.move(id, '文档.md', '资料/内部/改名.md')
     await library.renameTopic(id, '新主题')
     assert.equal(library.list()[0].id, id)
-    assert.match(library.read({ topic: id, reference: '_index.md' }).content, /改名.md/)
+    assert.match(library.read({ topic: id }).content, /改名.md/)
     await library.close()
     const restarted = new Library(root)
     await restarted.start()
@@ -87,6 +87,22 @@ test('移动、重命名、编辑、删除和重启均更新同一主题，拒�
     assert.equal(restarted.list()[0].documents, 0)
     await restarted.deleteTopic(id)
     assert.deepEqual(restarted.list(), [])
+})
+
+test('仅凭知识集和偏移量续读完整索引', async (t) => {
+    const { library, root } = await fixture(t)
+    const id = await library.createTopic('长索引')
+    const headings = Array.from({ length: 400 }, (_, i) => `## 索引条目 ${i}`).join('\n\n')
+    await library.upload(id, '', [{ path: '条目.md', content: headings }])
+    let page = library.read({ topic: id })
+    assert.ok(page.nextOffset > 0)
+    let content = page.content
+    while (page.nextOffset !== null) {
+        page = library.read({ topic: id, offset: page.nextOffset })
+        assert.ok(!('reference' in page))
+        content += page.content
+    }
+    assert.equal(content, await fs.readFile(join(root, id, '_index.md'), 'utf8'))
 })
 
 test('按偏移量续读完整章节，文档修改后读取最新内容', async (t) => {
@@ -147,7 +163,7 @@ test('外部编辑后自动更新索引，无需在模型请求中扫描文件',
     await library.upload(id, '', [{ path: 'a.md', content: '# 原标题' }])
     const updated = Promise.withResolvers()
     const stop = library.subscribe(() => {
-        if (library.read({ topic: id, reference: '_index.md' }).content.includes('更新标题')) updated.resolve()
+        if (library.read({ topic: id }).content.includes('更新标题')) updated.resolve()
     })
     t.after(stop)
     await fs.writeFile(join(root, id, 'a.md'), '# 更新标题\n新正文')
@@ -176,7 +192,7 @@ test('损坏或缺失元数据按主题隔离，修复后可以重建或重新�
         const topic = restarted.list().find((topic) => topic.id === id)
         assert.equal(topic.name, null)
         assert.ok(topic.error.includes(id) && topic.error.includes('.topic.json'))
-        assert.throws(() => restarted.read({ topic: id, reference: '_index.md' }), /Collection index unavailable/)
+        assert.throws(() => restarted.read({ topic: id }), /Collection index unavailable/)
     }
     assert.match(catalogPrompt(restarted.list()), /正常主题/)
     assert.doesNotMatch(catalogPrompt(restarted.list()), /null|元数据缺失/)

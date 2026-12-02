@@ -243,8 +243,6 @@
     .ll-reader { min-height: auto; border: 0; padding-inline-start: 0; }
 }
 
-.ll-prompt { max-height: 24rem; overflow-y: auto; margin-top: .5rem; padding: 1rem; background: var(--muted); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; }
-
 @container (max-width: 34rem) {
     .ll-search { width: 100%; }
 }

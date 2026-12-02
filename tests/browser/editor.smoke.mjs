@@ -363,6 +363,11 @@ try {
                 await nav.getByRole('button', { name: '知识库存储' }).click()
                 assert.equal(await page.evaluate(() => document.activeElement.id), 'livinglibrary-settings-storage')
             } else {
+                if (width === 1440) {
+                    const intro = await panel.locator('header p').boundingBox()
+                    const gap = await nav.locator('..').evaluate((grid) => parseFloat(getComputedStyle(grid).rowGap))
+                    assert.ok(Math.abs(bodyBox.y - intro.y - intro.height - gap) < 1, '右侧目录不应撑高指南简介')
+                }
                 await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-guide-${width}.png`) })
                 await nav.getByRole('button', { name: 'Bot 怎样查阅知识库' }).click()
                 assert.equal(await page.evaluate(() => document.activeElement.id), 'livinglibrary-guide-bot')

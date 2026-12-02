@@ -33,7 +33,7 @@ export interface SearchHit {
 
 export interface ReadResult {
     topic: string
-    reference: string
+    reference?: string
     content: string
     offset: number
     nextOffset: number | null
@@ -42,7 +42,7 @@ export interface ReadResult {
 
 export interface ReadInput {
     topic: string
-    reference: string
+    reference?: string | undefined
     offset?: number | undefined
 }
 

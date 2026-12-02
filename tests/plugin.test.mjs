@@ -65,7 +65,7 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     })
     assert.equal(states.get('livinglibrary.topics').get()[0].documents, 1)
     const name = 'living_library_read'
-    const args = { topic: 'Linux 系统', reference: '_index.md' }
+    const args = { topic: 'Linux 系统' }
     const first = { options: { location: { channel: 'first' } } }
     const second = { options: { location: { channel: 'second' } } }
     const visible = (agent) => ctx.tools.list(agent).some((tool) => tool.name === name)
@@ -88,10 +88,14 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     assert.doesNotMatch(await prompt(second), /Linux 系统/)
     const index = await execute(first)
     assert.equal(index.ok, true, JSON.stringify(index))
-    assert.match(JSON.stringify(index), /部署.md/)
-    assert.doesNotMatch(JSON.stringify(index), /revision|版本/)
-    const section = await execute(first, { ...args, reference: './运维/部署.md#安装' })
-    assert.match(JSON.stringify(section), /安装正文/)
+    assert.ok(!('reference' in index.value))
+    assert.deepEqual((await execute(first, { ...args, reference: '' })).value, index.value)
+    const reference = './运维/部署.md#安装'
+    assert.ok(index.value.content.includes(`[安装](${reference})`))
+    assert.ok(!('revision' in index.value))
+    const section = await execute(first, { ...args, reference })
+    assert.equal(section.value.reference, reference)
+    assert.equal(section.value.content, '## 安装\n安装正文')
 
     await ctx.routing.patch('first', 'livinglibrary', { topicIds: [id] })
     const hidden = await invoke('livinglibrary.createTopic', { name: '内部运维' })

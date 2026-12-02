@@ -54,7 +54,7 @@ function CatalogPreview({ topics }: { topics: TopicsState }) {
     return (
         <>
             <p className="text-sm text-muted-foreground">此处展示全部可用知识集。每份对话设置决定实际注入的范围。</p>
-            <pre className="ll-prompt">{text}</pre>
+            <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted p-4">{text}</pre>
         </>
     )
 }
