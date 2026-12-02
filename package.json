@@ -1,7 +1,7 @@
 {
     "name": "chatluna-plugin-livinglibrary",
-    "version": "0.0.1",
-    "description": "LivingSystem 的 ChatLuna v2 知识库插件。",
+    "version": "0.1.0",
+    "description": "LivingSystem 构筑的知识库插件，让 bot 通过读取标准的 markdown 知识文档，对问题进行严谨、高精度的查证及回复。",
     "type": "module",
     "license": "AGPL-3.0-only",
     "keywords": [
@@ -73,7 +73,8 @@
     },
     "cordis": {
         "description": {
-            "zh": "LivingSystem 的 ChatLuna v2 知识库插件。"
+            "zh": "LivingSystem 构筑的知识库插件，让 bot 通过读取标准的 markdown 知识文档，对问题进行严谨、高精度的查证及回复。",
+            "en": "A knowledge base plugin built by LivingSystem. It lets your bot consult standard Markdown documents to verify information carefully and answer questions with precision."
         }
     },
     "publishConfig": {
