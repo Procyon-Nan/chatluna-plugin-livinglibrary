@@ -45,6 +45,7 @@ export function parseDocument(source: string): DocumentContent {
                     level: token.depth as 1 | 2,
                     anchor,
                     start: offset,
+                    titleEnd: offset + token.raw.trimEnd().length,
                     end: content.length,
                     line,
                 }

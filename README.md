@@ -26,7 +26,7 @@ chatluna add chatluna-plugin-livinglibrary
 
 在「对话设置 → 能力 → LivingLibrary」开启「启用知识库功能」，默认关闭。选择这份对话设置可以使用的知识集。留空表示全部可用，包括以后新增的知识集。
 
-例如，在技术支持群的对话设置中只选「ChatLuna v2 使用手册」。群友问「朋友发来的对话预设怎么导入？」时，bot 可以通过 `living_library_read` 打开手册索引，再查阅「导入已有预设」一节。该群的 bot 只能看到和读取选中的知识集。
+例如，在技术支持群的对话设置中只选「ChatLuna v2 使用手册」。群友问「朋友发来的对话预设怎么导入？」时，bot 可以用 `living_library_search` 搜索「预设」，再用 `living_library_read` 阅读命中的文档。已知位置时也可以直接读取索引、文档或章节。搜索和读取都限于该群可见的知识集。
 
 ## 文档保存在哪里
 

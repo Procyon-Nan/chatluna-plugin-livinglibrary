@@ -3,6 +3,7 @@ export interface Heading {
     level: 1 | 2
     anchor: string
     start: number
+    titleEnd: number
     end: number
     line: number
 }

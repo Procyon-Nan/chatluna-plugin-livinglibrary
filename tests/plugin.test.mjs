@@ -71,9 +71,13 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     const visible = (agent) => ctx.tools.list(agent).some((tool) => tool.name === name)
     const prompt = async (owner) => (await ctx.prompt.render({ owner })).system
     const execute = (agent, input = args) => ctx.tools.execute({ name, agent, args: input })
+    const search = (agent, query, topic) => ctx.tools.execute({
+        name: 'living_library_search', agent, args: { query, ...(topic !== undefined && { topic }) },
+    })
 
     assert.equal(visible(first), false)
     assert.equal((await execute(first)).error.code, 'NOT_VISIBLE')
+    assert.equal((await search(first, '安装')).error.code, 'NOT_VISIBLE')
     assert.doesNotMatch(await prompt(first), /Linux 系统/)
     await ctx.routing.save({
         id: 'first', filter: { kind: 'scope', field: 'channel', values: ['first'] },
@@ -100,18 +104,39 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     await ctx.routing.patch('first', 'livinglibrary', { topicIds: [id] })
     const hidden = await invoke('livinglibrary.createTopic', { name: '内部运维' })
     await invoke('livinglibrary.upload', {
-        topic: hidden.id, folder: '', files: [{ path: '手册.md', content: '# 运维手册' }], overwrite: false,
+        topic: hidden.id, folder: '', files: [{ path: '手册.md', content: '# 运维手册\n安装正文' }], overwrite: false,
     })
+    const found = await search(first, '安装正文')
+    assert.deepEqual(found.value, { matches: [{
+        topic: args.topic, kind: 'file', reference: './运维/部署.md', excerpt: '## 安装\n安装正文',
+    }], total: 1 })
+    assert.deepEqual((await search(first, '安装正文', args.topic)).value, found.value)
+    assert.deepEqual((await search(first, '手册')).value, { matches: [], total: 0 })
+    assert.deepEqual((await search(first, '运维')).value.matches, [{ topic: args.topic, kind: 'directory', path: '运维' }])
+    assert.deepEqual((await search(first, 'linux')).value.matches, [{ topic: args.topic, kind: 'topic' }])
     assert.doesNotMatch(await prompt(first), /内部运维|手册.md/)
     assert.equal((await execute(first)).ok, true)
     for (const topic of ['内部运维', hidden.id, '不存在的知识集']) {
         const result = await execute(first, { topic, reference: '手册.md' })
         assert.equal(result.ok, false)
         assert.equal(result.error.message, 'Knowledge collection not found.')
+        assert.equal((await search(first, '手册', topic)).error.message, result.error.message)
     }
     await ctx.routing.patch('first', 'livinglibrary', { topicIds: [] })
     assert.equal(visible(first), true)
     assert.match(await prompt(first), /内部运维/)
+    assert.equal((await search(first, '安装正文')).value.total, 2)
+    await invoke('livinglibrary.upload', {
+        topic: id, folder: '', files: [{ path: '运维/CLI #1%.md', content: '命令速查' }], overwrite: false,
+    })
+    const [file] = (await search(first, 'cli #1%')).value.matches
+    assert.equal((await execute(first, { topic: file.topic, reference: file.reference })).value.content, '命令速查')
+    const batch = Array.from({ length: 51 }, (_, i) => ({ path: `条目${i}.md`, content: '共同关键词' }))
+    await invoke('livinglibrary.upload', { topic: id, folder: '', files: batch, overwrite: false })
+    const limited = (await search(first, '共同关键词')).value
+    assert.equal(limited.matches.length, 50)
+    assert.equal(limited.total, batch.length)
+    assert.equal((await invoke('livinglibrary.search', { query: '共同关键词' })).length, batch.length)
     assert.equal((await execute(first, { topic: '内部运维', reference: '手册.md' })).ok, true)
 
     await ctx.routing.patch('global', 'livinglibrary', { enabled: true })
@@ -124,7 +149,10 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     await ctx.routing.patch('global', 'livinglibrary', { topicIds: [id] })
     const deny = ctx.tools.filter({ accepts: (tool) => tool !== name })
     assert.equal((await execute(second)).error.code, 'NOT_VISIBLE')
+    assert.match(await prompt(second), /Linux 系统/)
+    const denySearch = ctx.tools.filter({ accepts: (tool) => tool !== 'living_library_search' })
     assert.doesNotMatch(await prompt(second), /Linux 系统/)
+    denySearch()
     deny()
     await invoke('livinglibrary.renameTopic', { topic: id, name: 'Linux 运维' })
     assert.match(await prompt(second), /Linux 运维/)

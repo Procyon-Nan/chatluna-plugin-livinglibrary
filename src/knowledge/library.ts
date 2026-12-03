@@ -3,7 +3,7 @@ import { resolve, join } from 'node:path'
 import type { Topic, ReadInput, ReadResult, UploadFile, DocumentContent } from '../shared/contracts.js'
 import * as files from './files.js'
 import { parseDocument } from './markdown.js'
-import { buildTopicSnapshot, type TopicSnapshot } from './topic-index.js'
+import { buildTopicSnapshot, fileLink, type TopicSnapshot } from './topic-index.js'
 import { readTopic } from './reader.js'
 import { searchTopics } from './search.js'
 import { watchTopics } from './watcher.js'
@@ -69,7 +69,24 @@ export class Library {
     }
 
     search(query: string) {
-        return searchTopics(this.topics.values(), query)
+        return searchTopics(this.topics.values(), query).hits
+    }
+
+    searchReadable(query: string, ids: readonly string[], name?: string) {
+        const topics = [...this.topics.values()].filter(
+            (topic) => isReadableTopic(topic, ids) && (name === undefined || topic.name === name),
+        )
+        if (name !== undefined && !topics.length) throw new Error('Knowledge collection not found.')
+        if (!query.trim()) throw new Error('Enter a keyword to search for.')
+        const { hits, total } = searchTopics(topics, query, 50)
+        const matches = hits.map(({ topic, kind, path, excerpt }) => ({
+            topic: this.get(topic).name,
+            kind,
+            ...(kind === 'file' && { reference: fileLink(path) }),
+            ...(kind === 'directory' && { path }),
+            ...(excerpt && { excerpt }),
+        }))
+        return { matches, total }
     }
 
     findReadableTopic(ids: readonly string[] | undefined, reference?: string): string | undefined {
