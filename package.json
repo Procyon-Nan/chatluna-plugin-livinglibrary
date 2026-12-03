@@ -1,6 +1,6 @@
 {
     "name": "chatluna-plugin-livinglibrary",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "LivingSystem 构筑的知识库插件，让 bot 通过读取标准的 markdown 知识文档，对问题进行严谨、高精度的查证及回复。",
     "type": "module",
     "license": "AGPL-3.0-only",
