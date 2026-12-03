@@ -4,15 +4,14 @@
     flex-direction: column;
     height: 100%;
     min-width: 0;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-    padding: 0 var(--page-gutter) var(--page-gutter);
+    overflow: clip;
     container-type: inline-size;
 }
 .ll-page > header {
     background-color: var(--background);
     backdrop-filter: none;
-    margin-block: 0;
+    position: static;
+    margin: 0;
     flex: none;
     row-gap: calc(4 * var(--spacing));
 }
@@ -25,10 +24,14 @@
 .ll-layout {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    flex: none;
+    flex: 1;
     display: grid;
     gap: 1rem;
     margin-top: 1.25rem;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding: 0 var(--page-gutter) var(--page-gutter);
 }
 .ll-layout[inert] { display: none; }
 @keyframes ll-panel-enter {
@@ -58,7 +61,7 @@
 }
 .ll-browser-toolbar {
     position: sticky;
-    top: var(--page-header-height);
+    top: 0;
     z-index: 5;
     display: flex;
     align-items: center;
@@ -103,7 +106,7 @@
 .ll-collection li button { max-width: 100%; justify-content: flex-start; }
 .ll-collection li svg { color: var(--muted-foreground); }
 .ll-workspace, .ll-reader, .ll-page [role="alert"] { min-width: 0; overflow-wrap: anywhere; }
-.ll-layout:has(.ll-workspace):not([inert]) { flex: 1; display: flex; flex-direction: column; }
+.ll-layout:has(.ll-workspace):not([inert]) { display: flex; flex-direction: column; }
 .ll-workspace { flex: 1; display: flex; flex-direction: column; }
 .ll-split {
     flex: 1;
@@ -114,7 +117,7 @@
 .ll-sidebar {
     align-self: start;
     position: sticky;
-    top: calc(var(--page-header-height) + var(--control-height) + .5rem);
+    top: calc(var(--control-height) + .5rem);
     max-height: calc(100dvh - var(--page-header-height) - var(--control-height) - 2rem);
     z-index: 1;
     min-width: 0;
@@ -167,9 +170,9 @@
     pointer-events: none;
 }
 .ll-reading { max-width: 78ch; width: 100%; margin: .5rem auto 0; padding-block: .75rem 2rem; }
-.ll-reading :is(h1, h2) { scroll-margin-block-start: calc(var(--page-header-height) + var(--control-height) + 1.25rem); }
+.ll-reading :is(h1, h2) { scroll-margin-block-start: calc(var(--control-height) + 1.25rem); }
 @container (max-width: 34rem) {
-    .ll-reading :is(h1, h2) { scroll-margin-block-start: calc(var(--page-header-height) + 2 * var(--control-height) + 2rem); }
+    .ll-reading :is(h1, h2) { scroll-margin-block-start: calc(2 * var(--control-height) + 2rem); }
 }
 .ll-reading h1 { font-size: 1.25rem; }
 .ll-reading h2 { font-size: 1.05rem; }

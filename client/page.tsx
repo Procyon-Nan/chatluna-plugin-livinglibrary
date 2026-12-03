@@ -28,12 +28,14 @@ import { Guide } from './guide.js'
 const tabs = { topics: '知识集', settings: '插件配置', guide: '插件使用指南' }
 
 export function LibraryPage() {
-    const pageRef = React.useRef<HTMLDivElement>(null)
+    const topicsPanel = React.useRef<HTMLDivElement>(null)
+    const settingsPanel = React.useRef<HTMLDivElement>(null)
     const [settingsToolbar, setSettingsToolbar] = React.useState<HTMLDivElement | null>(null)
     const [tab, setTab] = React.useState('topics')
     const [uploadToolbar, setUploadToolbar] = React.useState<HTMLDivElement | null>(null)
     React.useLayoutEffect(() => {
-        pageRef.current?.scrollTo({ top: 0, behavior: 'instant' })
+        if (tab === 'topics' && topicsPanel.current) topicsPanel.current.scrollTop = 0
+        if (tab === 'settings' && settingsPanel.current) settingsPanel.current.scrollTop = 0
     }, [tab])
     const live = useLive('livinglibrary.topics')
     const topics = live.data ?? []
@@ -41,7 +43,7 @@ export function LibraryPage() {
     const [busy, setBusy] = React.useState(false)
     const [request, setRequest] = React.useState<ManagementRequest | null>(null)
     const topic = topics.find((item) => item.id === location.topicId)
-    const prepareTransition = useCollectionTransition(pageRef, topic?.id)
+    const prepareTransition = useCollectionTransition(topicsPanel, topic?.id)
     const { path } = location
     const entry = topic && path ? findEntry(topic.entries, path) : undefined
     const editor = useDocumentEditor(topic?.id, entry?.kind === 'file' ? path : undefined, entry?.revision)
@@ -88,7 +90,7 @@ export function LibraryPage() {
     if (live.status === 'missing') error = '知识集数据源尚未注册。'
     if (live.status === 'offline') error = '连接已断开，恢复连接后将更新内容。'
     return (
-        <Tabs ref={pageRef} className="ll-page" value={tab} onValueChange={setTab}>
+        <Tabs className="ll-page" value={tab} onValueChange={setTab}>
             <PageHeader title="LivingLibrary">
                 <div className="flex items-center justify-between gap-2">
                     <TabsList activateOnFocus aria-label="livinglibrary" className="min-w-0 justify-start overflow-x-auto">
@@ -101,7 +103,7 @@ export function LibraryPage() {
                     {tab === 'settings' && <div ref={setSettingsToolbar} className="flex shrink-0 gap-2" />}
                 </div>
             </PageHeader>
-            <TabsContent value="topics" keepMounted className="ll-layout">
+            <TabsContent ref={topicsPanel} value="topics" keepMounted className="ll-layout">
                 <div className="ll-browser-toolbar">
                     <LibrarySearch topics={topics} onOpen={navigate} />
                     {topic ? (
@@ -147,7 +149,7 @@ export function LibraryPage() {
                     />
                 )}
             </TabsContent>
-            <TabsContent value="settings" keepMounted className="ll-layout">
+            <TabsContent ref={settingsPanel} value="settings" keepMounted className="ll-layout">
                 <Settings toolbar={settingsToolbar} topics={live} />
             </TabsContent>
             <TabsContent value="guide" className="ll-layout">

@@ -13,7 +13,7 @@ export function PageOutline({ items }: { items: readonly OutlineItem[] }) {
     return (
         <nav
             aria-label="本页目录"
-            className="border-l border-border pl-4 @3xl:sticky @3xl:top-[calc(var(--page-header-height)+1rem)] @3xl:col-start-2 @3xl:row-span-full @3xl:self-start"
+            className="border-l border-border pl-4 @3xl:sticky @3xl:top-4 @3xl:col-start-2 @3xl:row-span-full @3xl:self-start"
         >
             <p className="mb-2 text-sm font-semibold">本页目录</p>
             <ul className="flex flex-wrap gap-x-4 gap-y-1 @3xl:flex-col">

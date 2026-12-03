@@ -36,7 +36,7 @@ export function Settings({ toolbar, topics }: SettingsProps & { topics: TopicsSt
 function SettingsSection({ id, title, children }: React.PropsWithChildren<typeof storageSection>) {
     return (
         <section aria-labelledby={id} className="space-y-4">
-            <h2 id={id} tabIndex={-1} className="scroll-mt-[calc(var(--page-header-height)+1rem)] text-xl font-semibold tracking-tight">
+            <h2 id={id} tabIndex={-1} className="scroll-mt-4 text-xl font-semibold tracking-tight">
                 {title}
             </h2>
             {children}

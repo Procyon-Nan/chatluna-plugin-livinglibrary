@@ -76,7 +76,7 @@ export function Guide() {
                         <h3
                             id={id}
                             tabIndex={-1}
-                            className="scroll-mt-[calc(var(--page-header-height)+1rem)] text-xl font-semibold tracking-tight"
+                            className="scroll-mt-4 text-xl font-semibold tracking-tight"
                         >
                             {title}
                         </h3>

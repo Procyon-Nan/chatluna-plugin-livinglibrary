@@ -191,7 +191,8 @@ try {
         for (const width of [1440, 390]) {
             await page.setViewportSize({ width, height: 900 })
             const metrics = await page.locator('.ll-page').evaluate((element) => {
-                const style = getComputedStyle(element)
+                const panel = element.querySelector('.ll-layout')
+                const style = getComputedStyle(panel)
                 const heading = element.querySelector('h1').getBoundingClientRect()
                 const bounds = element.getBoundingClientRect()
                 const header = element.querySelector('header').getBoundingClientRect()
@@ -200,10 +201,10 @@ try {
                     headingInset: heading.left - bounds.left,
                     tabGap: element.querySelector('[role="tablist"]').getBoundingClientRect().top - heading.bottom,
                     rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
-                    overflow: element.scrollWidth - element.clientWidth,
+                    overflow: panel.scrollWidth - panel.clientWidth,
                     bodyOverflow: document.documentElement.scrollWidth - innerWidth,
                     overflowY: style.overflowY,
-                    headerGap: element.querySelector('.ll-layout').getBoundingClientRect().top - header.bottom,
+                    headerGap: panel.getBoundingClientRect().top - header.bottom,
                 }
             })
             assert.ok(metrics.gutter >= 16, `${state}/${width}: 页面提供内边距`)
@@ -327,6 +328,18 @@ try {
     await allTopics.click()
     await checkLayout('topics')
     const tab = (name) => page.getByRole('tab', { name, exact: true })
+    const removedTopic = await library.createTopic('临时知识集')
+    await topicRow('临时知识集').click()
+    await currentTopic('临时知识集').waitFor()
+    await tab('插件使用指南').click()
+    const guide = page.getByRole('tabpanel', { name: '插件使用指南' })
+    await guide.getByRole('button', { name: 'Bot 怎样查阅知识库' }).click()
+    const guideScroll = await guide.evaluate((node) => node.scrollTop)
+    assert.ok(guideScroll > 0)
+    await library.deleteTopic(removedTopic)
+    await page.locator('.ll-tree-bar').waitFor({ state: 'detached' })
+    assert.equal(await guide.evaluate((node) => node.scrollTop), guideScroll, '知识集被删除时应保留指南阅读位置')
+    await tab('知识集').click()
     await page.getByRole('heading', { name: 'LivingLibrary', exact: true }).waitFor()
     const saveSettings = page.getByRole('button', { name: '保存更改' })
     const directory = page.getByRole('textbox', { name: '知识库保存目录', exact: true })
@@ -349,7 +362,11 @@ try {
             if (origin) assert.deepEqual(bounds, origin, `${width}px 切页时标签栏和面板位置应保持稳定`)
             origin = bounds
             if (name === '知识集') continue
-            const panelBox = await panel.boundingBox()
+            const panelBox = await panel.evaluate((node) => {
+                const css = getComputedStyle(node)
+                const left = parseFloat(css.paddingLeft)
+                return { x: node.getBoundingClientRect().x + left, width: node.clientWidth - left - parseFloat(css.paddingRight) }
+            })
             const nav = panel.getByRole('navigation', { name: '本页目录' })
             const contentBox = await nav.locator('..').boundingBox()
             assert.equal(contentBox.width, Math.min(panelBox.width, 1024))
@@ -369,8 +386,16 @@ try {
                     assert.ok(Math.abs(bodyBox.y - intro.y - intro.height - gap) < 1, '右侧目录不应撑高指南简介')
                 }
                 await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-guide-${width}.png`) })
+                await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), width === 1440)
+                const header = page.locator('.ll-page > header')
+                const beforeScroll = await header.screenshot({ animations: 'disabled' })
                 await nav.getByRole('button', { name: 'Bot 怎样查阅知识库' }).click()
                 assert.equal(await page.evaluate(() => document.activeElement.id), 'livinglibrary-guide-bot')
+                assert.ok(await panel.evaluate((node) => node.scrollTop > 0))
+                const headerBox = await header.boundingBox()
+                assert.ok((await panel.boundingBox()).y >= headerBox.y + headerBox.height)
+                assert.ok(beforeScroll.equals(await header.screenshot({ animations: 'disabled' })), `${width}px 滚动指南时页头外观应保持一致`)
+                await page.evaluate(() => document.documentElement.classList.remove('dark'))
                 assert.equal(await panel.getByRole('link', { name: '打开对话能力设置' }).getAttribute('href'), '/routing?tab=capabilities')
             }
         }
