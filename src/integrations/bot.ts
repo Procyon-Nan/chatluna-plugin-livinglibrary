@@ -5,16 +5,16 @@ import { Schema } from '@chatluna/schema'
 import type { Library } from '../knowledge/library.js'
 import type { ReadInput } from '../shared/contracts.js'
 import { catalogPrompt } from '../shared/catalog.js'
-import { agentRoutingSubject } from '@chatluna/routing'
+import { settingsFor } from './routing.js'
 
 const READ_TOOL_NAME = 'living_library_read'
 const SEARCH_TOOL_NAME = 'living_library_search'
 const knowledgeTools = new Set([READ_TOOL_NAME, SEARCH_TOOL_NAME])
 
 export function registerKnowledge(ctx: Context, library: Library) {
-    const settingsFor = (agent?: object) => ctx.routing.get(agentRoutingSubject(agent) ?? {}, 'livinglibrary')
+    for (const name of knowledgeTools) ctx.permissions.define(`tool:${name}`, { allow: 2 })
     function readableTopic(agent?: object, reference?: string) {
-        const { enabled, topicIds } = settingsFor(agent)
+        const { enabled, topicIds } = settingsFor(ctx, agent)
         return enabled ? library.findReadableTopic(topicIds, reference) : undefined
     }
     ctx.tools.filter({
@@ -51,7 +51,7 @@ export function registerKnowledge(ctx: Context, library: Library) {
             }),
             traits: { effect: 'read', parallel: true },
             run({ query, topic }, call) {
-                const { enabled, topicIds } = settingsFor(call.agent)
+                const { enabled, topicIds } = settingsFor(ctx, call.agent)
                 if (!enabled) throw new Error('Knowledge collection not found.')
                 return library.searchReadable(query, topicIds, topic)
             },
@@ -65,7 +65,7 @@ export function registerKnowledge(ctx: Context, library: Library) {
         content: ({ owner }) => {
             const unavailable = ctx.tools.unavailable(owner)
             if (!ctx.tools.list(owner).some(({ name }) => knowledgeTools.has(name) && !unavailable.has(name))) return ''
-            return catalogPrompt(library.list(), settingsFor(owner).topicIds)
+            return catalogPrompt(library.list(), settingsFor(ctx, owner).topicIds)
         },
     })
 }

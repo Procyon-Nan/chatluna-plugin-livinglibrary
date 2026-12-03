@@ -24,6 +24,7 @@
         "lib",
         "dist",
         "client",
+        "skills",
         "src/shared",
         "README.md"
     ],
@@ -37,9 +38,12 @@
         "dev:server": "tsc -p tsconfig.json --watch"
     },
     "peerDependencies": {
+        "@chatluna/agent": "2.0.0-alpha.0",
+        "@chatluna/permission": "2.0.0-alpha.0",
         "@chatluna/prompt": "2.0.0-alpha.0",
         "@chatluna/routing": "2.0.0-alpha.0",
         "@chatluna/schema": "2.0.0-alpha.0",
+        "@chatluna/skill": "2.0.0-alpha.0",
         "@chatluna/tool": "2.0.0-alpha.0",
         "@chatluna/ui-server": "2.0.0-alpha.0",
         "chatluna": "^2.0.0-alpha.0",

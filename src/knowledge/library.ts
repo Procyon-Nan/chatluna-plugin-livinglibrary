@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import type { Topic, ReadInput, ReadResult, UploadFile, DocumentContent } from '../shared/contracts.js'
 import * as files from './files.js'
-import { parseDocument } from './markdown.js'
+import { documentRevision, normalizeDocument } from './markdown.js'
 import { buildTopicSnapshot, fileLink, type TopicSnapshot } from './topic-index.js'
 import { readTopic } from './reader.js'
 import { searchTopics } from './search.js'
 import { watchTopics } from './watcher.js'
 import { isReadableTopic } from '../shared/catalog.js'
+
+// Bot 写入在队列执行时解析目标，以当前对话的权限为准。
+type TopicTarget = string | (() => string)
 
 /** 文件是正文来源；内存快照用于提示词与一致的目录/正文读取。 */
 export class Library {
@@ -115,15 +118,23 @@ export class Library {
         for (const listener of this.listeners) listener()
     }
 
-    async createTopic(name: string): Promise<string> {
+    async createTopic(name: string, grantAccess?: (id: string) => Promise<void>): Promise<string> {
         return this.serial(async () => {
             files.validateName(name)
             this.uniqueName(name)
             const id = randomUUID()
             const folder = join(this.root, id)
+            const snapshot = buildTopicSnapshot(id, name, [])
             await files.createTopic(folder, name)
-            this.topics.set(id, buildTopicSnapshot(id, name, []))
-            await this.rebuild(id)
+            try {
+                await files.writeIndex(folder, snapshot.index)
+                await grantAccess?.(id)
+            } catch (error) {
+                await files.deleteTopic(folder)
+                throw error
+            }
+            this.topics.set(id, snapshot)
+            this.changed()
             return id
         })
     }
@@ -145,8 +156,9 @@ export class Library {
         })
     }
 
-    async deleteTopic(id: string) {
+    async deleteTopic(target: TopicTarget) {
         return this.serial(async () => {
+            const id = typeof target === 'string' ? target : target()
             this.get(id)
             await files.deleteTopic(join(this.root, id))
             this.topics.delete(id)
@@ -154,11 +166,12 @@ export class Library {
         })
     }
 
-    private mutate(id: string, action: () => Promise<void>) {
+    private mutate(target: TopicTarget, action: (root: string) => Promise<void>) {
         return this.serial(async () => {
+            const id = typeof target === 'string' ? target : target()
             this.get(id)
             try {
-                await action()
+                await action(join(this.root, id))
             } finally {
                 await this.rebuild(id)
             }
@@ -166,27 +179,32 @@ export class Library {
     }
 
     mkdir(id: string, path: string, folder = '') {
-        return this.mutate(id, () => files.mkdir(join(this.root, id), path, folder))
+        return this.mutate(id, (root) => files.mkdir(root, path, folder))
     }
 
-    upload(id: string, folder: string, documents: UploadFile[], overwrite = false) {
-        return this.mutate(id, () => files.upload(join(this.root, id), folder, documents, overwrite))
+    upload(target: TopicTarget, folder: string, documents: UploadFile[], overwrite = false) {
+        return this.mutate(target, (root) => files.upload(root, folder, documents, overwrite))
     }
 
-    move(id: string, from: string, to: string) {
-        return this.mutate(id, () => files.move(join(this.root, id), from, to))
+    move(target: TopicTarget, from: string, to: string) {
+        return this.mutate(target, (root) => files.move(root, from, to))
     }
 
-    remove(id: string, path: string) {
-        return this.mutate(id, () => files.remove(join(this.root, id), path))
+    remove(target: TopicTarget, path: string) {
+        return this.mutate(target, (root) => files.remove(root, path))
     }
 
     save(id: string, path: string, content: string, revision: string) {
-        return this.mutate(id, async () => {
-            const root = join(this.root, id)
-            const current = parseDocument(await files.readDocument(root, path))
-            if (current.revision !== revision) throw new Error('文档已发生变化，请重新打开后再编辑。')
-            await files.saveDocument(root, path, content)
+        return this.edit(id, path, (current) => {
+            if (documentRevision(current) !== revision) throw new Error('文档已发生变化，请重新打开后再编辑。')
+            return content
+        })
+    }
+
+    edit(target: TopicTarget, path: string, update: (current: string) => string) {
+        return this.mutate(target, async (root) => {
+            const current = normalizeDocument(await files.readDocument(root, path))
+            await files.saveDocument(root, path, update(current))
         })
     }
 

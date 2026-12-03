@@ -408,8 +408,11 @@ try {
     assert.equal(await region.getByText('LivingLibrary', { exact: true }).count(), 1)
     assert.equal(await page.getByRole('heading', { name: '系统提示词预览' }).count(), 0)
     await read.click()
-    assert.equal(await region.getByRole('switch').count(), 1)
-    const label = 'bot 可用的知识集，未选择时全部可见'
+    const write = region.getByRole('switch', { name: '允许修改知识库内容', exact: true })
+    await write.waitFor()
+    assert.equal(await write.isChecked(), false)
+    await write.click()
+    const label = '可用的知识集，未选择时全部可用'
     const picker = region.getByRole('button', { name: label, exact: true })
     const labelBox = await region.getByText(label, { exact: true }).boundingBox()
     const pickerBox = await picker.boundingBox()
@@ -421,6 +424,7 @@ try {
     await selectedTopic.waitFor()
     await page.getByText('保存规则', { exact: true }).click()
     await page.getByLabel('规则', { exact: true }).selectOption('team')
+    assert.equal(await write.isChecked(), true)
     await selectedTopic.click()
     await selectedTopic.waitFor({ state: 'hidden' })
     await page.getByText('放弃规则更改').click()

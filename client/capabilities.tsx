@@ -14,6 +14,7 @@ export function Capabilities(owner: RoutingTabOwner) {
     if (!schema) return null
     const declared = schemaFromDocument(schema)!.dict!
     const fields: Record<string, Schema> = { enabled: declared.enabled! }
+    if (enabled) fields.allowWrite = declared.allowWrite!
     if (enabled && topics.data) {
         const choices = topics.data
             .filter((topic) => isReadableTopic(topic))

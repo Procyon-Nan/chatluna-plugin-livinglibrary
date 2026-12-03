@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { Context, FiberState } from 'cordis'
 import PromptService from '@chatluna/prompt'
+import PermissionsService from '@chatluna/permission'
 import Routing from '@chatluna/routing'
 import ToolsService from '@chatluna/tool'
 import * as library from 'chatluna-plugin-livinglibrary'
@@ -45,9 +46,7 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     const { baseUrl, source, bundle } = await mounted.promise
     assert.ok(existsSync(new URL(source, baseUrl)))
     assert.ok(existsSync(new URL(bundle, baseUrl)))
-    // requireActionLevel 使用宿主的权限服务；此测试允许已认证的管理用户。
-    let permissionLevel = 0
-    ctx.provide('permissions', { levelOf: async () => permissionLevel })
+    await ctx.plugin(PermissionsService, {})
     const invoke = (name, input) => {
         const action = actions.get(name)
         return action.run(action.options.input(input), { user: 'owner' })
@@ -55,7 +54,7 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     await assert.rejects(invoke('livinglibrary.createTopic', { name: 'Linux 系统' }))
     await assert.rejects(invoke('livinglibrary.search', { query: '安装' }))
     assert.deepEqual(states.get('livinglibrary.topics').get(), [])
-    permissionLevel = 4
+    await ctx.permissions.setLevel('webui', 'owner', 4)
     const { id } = await invoke('livinglibrary.createTopic', { name: 'Linux 系统' })
     await invoke('livinglibrary.upload', {
         topic: id,
@@ -70,9 +69,10 @@ test('真实宿主提示词/工具服务与 WebUI 动作完成主题创建、上
     const second = { options: { location: { channel: 'second' } } }
     const visible = (agent) => ctx.tools.list(agent).some((tool) => tool.name === name)
     const prompt = async (owner) => (await ctx.prompt.render({ owner })).system
-    const execute = (agent, input = args) => ctx.tools.execute({ name, agent, args: input })
+    const actor = { platform: 'test', user: 'reader' }
+    const execute = (agent, input = args) => ctx.tools.execute({ name, agent, actor, args: input })
     const search = (agent, query, topic) => ctx.tools.execute({
-        name: 'living_library_search', agent, args: { query, ...(topic !== undefined && { topic }) },
+        name: 'living_library_search', agent, actor, args: { query, ...(topic !== undefined && { topic }) },
     })
 
     assert.equal(visible(first), false)

@@ -45,6 +45,8 @@ livinglibrary/
 │   │   └── reader.ts               # 引用、章节与分页读取
 │   ├── integrations/
 │   │   ├── bot.ts                  # 系统提示词与工具注册
+│   │   ├── maintenance.ts          # 管理 Skill 生命周期与写入权限检查
+│   │   ├── write.ts                # Bot 写操作与新知识集的可见范围
 │   │   ├── routing.ts              # 会话能力设置
 │   │   └── webui/
 │   │       ├── actions.ts          # WebUI 状态、动作与权限
@@ -79,8 +81,10 @@ livinglibrary/
 │   ├── markdown.test.mjs           # 标题解析与引用
 │   ├── library.test.mjs            # 管理、索引、读取与监听
 │   ├── plugin.test.mjs             # 宿主接入与生命周期
+│   ├── maintenance.test.mjs        # 管理 Skill 与 Bot 写入闭环
 │   └── browser/editor.smoke.mjs    # 路由草稿、版本刷新与故障恢复
 ├── scripts/                        # 开发、构建与清理脚本
+├── skills/livinglibrary-maintenance/SKILL.md # Bot 写入知识库前阅读的规范
 ├── doc/                            # 调查指南、调查结果与 v1 原文
 ├── .agent/note/                    # 工作流与设计决策
 ├── package.json                    # 包入口、依赖与命令

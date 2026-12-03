@@ -58,6 +58,29 @@ async function writeAtomic(path: string, content: string) {
     }
 }
 
+async function withParentDirectory(target: string, write: () => Promise<void>) {
+    let directory = dirname(target)
+    const created = await fs.mkdir(directory, { recursive: true })
+    try {
+        await write()
+    } catch (error) {
+        if (created) {
+            // 只撤回本次创建且仍为空的目录。
+            for (;;) {
+                try {
+                    await fs.rmdir(directory)
+                } catch (cleanup) {
+                    if (['ENOTEMPTY', 'EEXIST'].includes((cleanup as NodeJS.ErrnoException).code ?? '')) break
+                    throw cleanup
+                }
+                if (directory === created) break
+                directory = dirname(directory)
+            }
+        }
+        throw error
+    }
+}
+
 /** 每个路径分量都位于主题内，并拒绝通过符号链接访问外部文件。 */
 async function resolvePath(root: string, path: string, allowRoot = false): Promise<string> {
     validatePath(path, allowRoot)
@@ -205,8 +228,7 @@ export async function upload(root: string, folder: string, files: UploadFile[], 
         targets.push({ path: target, content: file.content })
     }
     for (const target of targets) {
-        await fs.mkdir(dirname(target.path), { recursive: true })
-        await writeAtomic(target.path, target.content)
+        await withParentDirectory(target.path, () => writeAtomic(target.path, target.content))
     }
 }
 
@@ -218,8 +240,7 @@ export async function move(root: string, from: string, to: string) {
     if (source === target) return
     if (target.startsWith(source + sep)) throw new Error('不能把目录移动到其自身内部。')
     if (await exists(target)) throw new Error('目标路径已经存在。')
-    await fs.mkdir(dirname(target), { recursive: true })
-    await fs.rename(source, target)
+    await withParentDirectory(target, () => fs.rename(source, target))
 }
 
 export async function remove(root: string, path: string) {

@@ -14,9 +14,17 @@ function headingText(tokens: Token[]): string {
         .trim()
 }
 
+export function normalizeDocument(source: string) {
+    return source.replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '')
+}
+
+export function documentRevision(content: string) {
+    return createHash('sha256').update(content).digest('hex').slice(0, 16)
+}
+
 /** 仅索引文档顶层的 H1/H2；围栏、列表与引用中的文字由 Markdown 解析器区分。 */
 export function parseDocument(source: string): DocumentContent {
-    const content = source.replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '')
+    const content = normalizeDocument(source)
     // YAML 文件头保留在正文里，但不作为 Setext 标题进入目录。
     const frontmatter = /^---\n[\s\S]*?\n(?:---|\.\.\.)(?:\n|$)/.exec(content)?.[0] ?? ''
     let offset = frontmatter.length
@@ -56,5 +64,5 @@ export function parseDocument(source: string): DocumentContent {
         offset += token.raw.length
         line += token.raw.split('\n').length - 1
     }
-    return { content, headings, revision: createHash('sha256').update(content).digest('hex').slice(0, 16) }
+    return { content, headings, revision: documentRevision(content) }
 }

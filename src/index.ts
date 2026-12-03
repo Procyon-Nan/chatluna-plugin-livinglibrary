@@ -4,6 +4,7 @@ import { Schema } from '@chatluna/schema'
 import { Library } from './knowledge/library.js'
 import { registerSettings } from './integrations/routing.js'
 import { registerKnowledge } from './integrations/bot.js'
+import { registerMaintenance } from './integrations/maintenance.js'
 import { registerAPI } from './integrations/webui/actions.js'
 import { registerWebUI } from './integrations/webui/assets.js'
 
@@ -27,11 +28,12 @@ export async function apply(ctx: Context, config: Config = Config.parse({})) {
     await library.start()
     ctx.inject(['chatluna_webui'], (scope) => {
         registerWebUI(scope)
-        registerAPI(scope, library, ctx.fiber.entry?.id ?? null)
+        scope.inject(['permissions'], (api) => registerAPI(api, library, ctx.fiber.entry?.id ?? null))
     })
     ctx.inject(['routing'], (scope) => {
         registerSettings(scope)
-        scope.inject(['tools', 'prompt'], (bot) => registerKnowledge(bot, library))
+        scope.inject(['tools', 'prompt', 'permissions'], (bot) => registerKnowledge(bot, library))
+        scope.inject(['agents', 'skills', 'tools', 'permissions'], (bot) => registerMaintenance(bot, library))
     })
     ctx.logger.info('LivingLibrary 已加载')
 }

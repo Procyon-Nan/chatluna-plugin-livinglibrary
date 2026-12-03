@@ -51,6 +51,7 @@ const chapters = [
             <>
                 在「对话设置 → 能力 → LivingLibrary」开启知识库功能，选择 Bot 可用的知识集。留空时全部可见，包括以后新增的知识集。Bot
                 会在系统提示词中看到知识集目录。Bot 可以用 <code>living_library_search</code> 按关键词查找资料，再用 <code>living_library_read</code> 阅读命中的文档，也可以直接查阅指定知识集的索引、文档或章节。在「插件配置」可预览全部可用知识集的系统提示词。
+                <p className="mt-3">如需让 Bot 整理资料，打开「允许修改知识库内容」。Bot 首次写入前会阅读管理规范。新建的知识集会加入当前对话设置的可见范围；删除目录或知识集会一并删除其中的文档。</p>
                 <Link className="mt-3 block w-fit underline" to="/routing?tab=capabilities">
                     打开对话能力设置
                 </Link>
