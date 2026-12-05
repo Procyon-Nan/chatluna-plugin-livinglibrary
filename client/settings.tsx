@@ -98,9 +98,11 @@ function InstanceForm({ id, toolbar }: SettingsProps & { id: string }) {
     if (error) return <Alert variant="destructive">{error}</Alert>
     if (runtime.status === 'missing' || document.status === 'missing') return <Alert>宿主插件配置服务尚未就绪。</Alert>
     if (!runtime.data || !document.data) return <Skeleton className="h-32 w-full" />
-    if (!runtime.data.schema) return <Alert>宿主尚未提供该实例的配置表单。</Alert>
 
     const base = draft?.base ?? document.data
+    const schema = base.schema ?? runtime.data.schema
+    if (!schema) return <Alert>宿主尚未提供该实例的配置表单。</Alert>
+
     function change(values: PluginDocument['values']) {
         setDraft(deepEqual(values, base.values) ? undefined : { base, values })
     }
@@ -138,11 +140,10 @@ function InstanceForm({ id, toolbar }: SettingsProps & { id: string }) {
                 )}
             <fieldset disabled={save.pending} className="min-w-0">
                 <SchemaForm
-                    schema={runtime.data.schema}
+                    schema={schema}
                     formId={`plugin:${id}`}
                     initial={base.values}
                     value={draft?.values ?? base.values}
-                    credentials={base.credentials}
                     validation={validation}
                     onChange={change}
                 />

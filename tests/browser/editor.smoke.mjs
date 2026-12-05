@@ -37,7 +37,7 @@ try {
         },
     })
     const instance = 'test:livinglibrary'
-    let configDocument = { values: {}, credentials: {}, revision: 'original' }
+    let configDocument = { values: {}, schema: schemaDocument(Config), revision: 'original' }
     registerAPI(ctx, library, instance)
     const require = createRequire(import.meta.url)
     const host = dirname(require.resolve('@chatluna/ui-client/package.json'))
@@ -149,7 +149,7 @@ try {
                         try {
                             if (req.url === '/test/topics') return res.end(JSON.stringify(library.list()))
                             if (req.url === '/test/state/livinglibrary.settingsEntry') return res.end(JSON.stringify(instance))
-                            if (req.url === '/test/state/plugins.runtime') return res.end(JSON.stringify({ schema: schemaDocument(Config) }))
+                            if (req.url === '/test/state/plugins.runtime') return res.end('{}')
                             if (req.url === '/test/state/plugins.document') return res.end(JSON.stringify(configDocument))
                             let body = ''
                             for await (const part of req) body += part
@@ -158,7 +158,7 @@ try {
                                 const { id, revision, config } = JSON.parse(body)
                                 assert.equal(id, instance)
                                 assert.equal(revision, configDocument.revision)
-                                configDocument = { values: config, credentials: {}, revision: revision + '1' }
+                                configDocument = { ...configDocument, values: config, revision: revision + '1' }
                                 return res.end('{}')
                             }
                             if (name === 'livinglibrary.document' && heldRead) {
@@ -388,8 +388,10 @@ try {
                 await page.locator('.ll-page').screenshot({ path: join(temporary, `layout-guide-${width}.png`) })
                 await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), width === 1440)
                 const header = page.locator('.ll-page > header')
+                const botSection = nav.getByRole('button', { name: 'Bot 怎样查阅知识库' })
+                await botSection.hover()
                 const beforeScroll = await header.screenshot({ animations: 'disabled' })
-                await nav.getByRole('button', { name: 'Bot 怎样查阅知识库' }).click()
+                await botSection.click()
                 assert.equal(await page.evaluate(() => document.activeElement.id), 'livinglibrary-guide-bot')
                 assert.ok(await panel.evaluate((node) => node.scrollTop > 0))
                 const headerBox = await header.boundingBox()
@@ -411,9 +413,10 @@ try {
     assert.equal(await page.getByRole('tabpanel', { name: '插件配置' }).getByRole('switch').count(), 0)
     const promptPreview = page.getByRole('tabpanel', { name: '插件配置' }).getByRole('region', { name: '系统提示词预览' })
     assert.equal(await promptPreview.locator('pre').textContent(), catalogPrompt(library.list()))
+    const savedDirectory = await directory.inputValue()
     await directory.fill('data/temp')
     await page.getByRole('button', { name: '放弃更改' }).click()
-    assert.notEqual(await directory.inputValue(), 'data/temp')
+    assert.equal(await directory.inputValue(), savedDirectory)
     await directory.fill('data/new')
     await page.evaluate(() => { window.testOffline = true })
     await page.waitForFunction(() => document.querySelector('button[title="保存更改"]').disabled)
@@ -424,6 +427,9 @@ try {
     await saveSettings.click()
     await page.waitForFunction(() => window.lastToast === '插件配置已保存。')
     assert.equal(configDocument.values.dataDirectory, 'data/new')
+    await page.reload()
+    await tab('插件配置').click()
+    assert.equal(await directory.inputValue(), 'data/new')
     await tab('插件使用指南').click()
     await page.getByRole('link', { name: '打开对话能力设置' }).click()
     const read = page.getByRole('switch', { name: '启用知识库功能', exact: true })
